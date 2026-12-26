@@ -16,6 +16,8 @@ Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/ag
 
 After `implement`, the ticket waits for the user's review. Do not commit or push ticket changes before that review, even if a skill such as `implement` says to commit. Leave its status unchanged and the issue open until the user says that the review has passed.
 
+Exception for `implement-spec`: it may commit and merge locally on its ticket branches and its integration branch before the review. Do not push these branches or merge them into `main` before the review, unless the user asks. The tickets still keep their status until the review has passed.
+
 When the user says that the review has passed:
 
 1. Commit all uncommitted changes that belong to the ticket.
