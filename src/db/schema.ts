@@ -22,3 +22,15 @@ export const sessions = sqliteTable('sessions', {
   expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
+
+export const products = sqliteTable('products', {
+  id: integer('id').primaryKey(),
+  /** Always upper case, so that uniqueness does not depend on letter case. */
+  sku: text('sku').notNull().unique(),
+  name: text('name').notNull(),
+  unit: text('unit', { enum: ['pcs', 'kg', 'g', 'l', 'ml', 'm'] }).notNull(),
+  active: integer('active', { mode: 'boolean' }).notNull().default(true),
+  createdAt: integer('created_at', { mode: 'timestamp' })
+    .notNull()
+    .$defaultFn(() => new Date()),
+});

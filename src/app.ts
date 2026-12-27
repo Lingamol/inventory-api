@@ -8,6 +8,7 @@ import { createEmployeesRouter } from './employees/employees.router.ts';
 import { errorHandler, notFoundHandler } from './errors.ts';
 import { createHealthRouter } from './health/health.router.ts';
 import { jsonBody } from './json-body.ts';
+import { createProductsRouter } from './products/products.router.ts';
 
 export type AppOptions = Pick<Config, 'cookieSecure'>;
 
@@ -25,6 +26,7 @@ export function createApp(db: Database, options: AppOptions): Express {
   app.use(requireSession(db));
   app.use('/auth', createAuthRouter(db, loginAttempts, options));
   app.use('/employees', createEmployeesRouter(db, loginAttempts));
+  app.use('/products', createProductsRouter(db));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

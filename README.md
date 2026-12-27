@@ -2,7 +2,7 @@
 
 Inventory API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is at an early stage: employees can log in and out and admins can manage employees, but there are no inventory endpoints yet.
+The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create and list products. Stock, receipts and issues are not available yet.
 
 ## Requirements
 
@@ -180,6 +180,35 @@ Unless the response is `204`, the password stays the same.
 
 A deactivated employee stays deactivated. Admins who reset their own password this way are logged out too. To stay logged in, use [`PUT /auth/password`](#put-authpassword).
 
+### `POST /products`
+
+Creates an active product.
+
+```json
+{ "sku": "tea-1", "name": "Green tea", "unit": "pcs" }
+```
+
+- The SKU has 1 to 32 characters from `A-Z`, `0-9`, `.`, `_`, `-` and `/`. Small letters are converted to upper case.
+- The name has 1 to 200 characters. Its letters must be from the Latin script, accented ones included. Digits, punctuation and symbols are allowed. Several products may have the same name.
+- The unit is `pcs`, `kg`, `g`, `l`, `ml` or `m`.
+
+Spaces at both ends of the SKU and the name are removed before the checks.
+
+- `201` with the new product:
+
+  ```json
+  { "id": 1, "sku": "TEA-1", "name": "Green tea", "unit": "pcs", "active": true }
+  ```
+
+- `400` with the code `VALIDATION_ERROR` when a field is missing, unknown or breaks the rules
+- `409` with the code `SKU_TAKEN` when the SKU exists in any letter case, including on a deactivated product
+
+Unless the response is `201`, nothing is created.
+
+### `GET /products`
+
+- `200` with an array of all products, including deactivated ones. Each has the same format as above. They are in English alphabetical order by name without regard to letter case, then ordered by id.
+
 ### Errors
 
 Other errors use one JSON format:
@@ -198,6 +227,7 @@ Other errors use one JSON format:
 | `404`  | `EMPLOYEE_NOT_FOUND`  | No employee with this id                                      |
 | `409`  | `USERNAME_TAKEN`      | The username of a new employee exists already                 |
 | `409`  | `LAST_ADMIN`          | The change would leave no active admin                        |
+| `409`  | `SKU_TAKEN`           | The SKU of a new product exists already                       |
 | `413`  | `PAYLOAD_TOO_LARGE`   | The request body is too large                                 |
 | `429`  | `TOO_MANY_ATTEMPTS`   | Too many failed logins or wrong current passwords             |
 | `500`  | `INTERNAL_ERROR`      | Unexpected error                                              |
@@ -209,5 +239,6 @@ Other errors use one JSON format:
 - `src/auth/`: login, the login attempt limit, logout, changing one's own password, sessions, the check that protects every route and the check for admins
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: creating, listing and changing employees, resetting their passwords, username and password rules, and the admin creation command
+- `src/products/`: creating and listing products, and the rules for SKUs, names and units
 - `src/db/`: database connection and Drizzle schema
 - `docs/adr/`: architecture decisions
