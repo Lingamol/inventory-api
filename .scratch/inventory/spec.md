@@ -100,7 +100,7 @@ The API shows the current stock of every product and the history of each product
 - **documents**: integer id, kind (`receipt` or `issue`), reason, document number stored in upper case, document date, note, unique idempotency key, employee who recorded it and time, employee who cancelled it and time.
 - **movements**: integer id, reference to the document, reference to the product, quantity. The quantity is a positive integer number of thousandths of the unit. The document's kind gives the direction.
 - Indexes serve the movements of a product, the movements of a document and the search for a matching document number.
-- There is no stock column. The schema ships as one generated migration, applied manually as today.
+- There is no stock column. The schema ships as two generated migrations, applied manually as today: one for products, and one for documents and movements.
 
 ### Products
 
@@ -200,7 +200,7 @@ Invalid input is `400` with `VALIDATION_ERROR`, as now. This includes unknown bo
 
 A good test describes what a client can observe: status, body and the effect on later requests. It does not check internal calls or read tables to confirm a result that the API can show.
 
-There is one seam, and it exists already: **HTTP requests against the app factory with a real temporary SQLite database.** Prior art: the employees and authentication tests, which use supertest and the test API helper. That helper applies the real migrations, so the new migration is tested too. The shared helper may get a way to send requests as a logged-in employee. No new seam is needed.
+There is one seam, and it exists already: **HTTP requests against the app factory with a real temporary SQLite database.** Prior art: the employees and authentication tests, which use supertest and the test API helper. That helper applies the real migrations, so the new migrations are tested too. The shared helper may get a way to send requests as a logged-in employee. No new seam is needed.
 
 These behaviours get explicit tests:
 
