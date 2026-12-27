@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (Log in and protect every route by default)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /employees` returns `201` with the new active employee, who can then log in and sees their role in `GET /auth/me`
 - [ ] Both roles, `admin` and `storekeeper`, can be created; any other role gives `400 VALIDATION_ERROR`
