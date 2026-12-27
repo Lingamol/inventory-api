@@ -7,13 +7,22 @@ describe('loadConfig', () => {
     expect(loadConfig({})).toEqual({
       port: 3000,
       databasePath: resolve('data/inventory.db'),
+      cookieSecure: true,
     });
   });
 
   test('reads values from the environment', () => {
     expect(
-      loadConfig({ PORT: '8080', DATABASE_PATH: 'other/shop.db' }),
-    ).toEqual({ port: 8080, databasePath: resolve('other/shop.db') });
+      loadConfig({
+        PORT: '8080',
+        DATABASE_PATH: 'other/shop.db',
+        COOKIE_SECURE: 'false',
+      }),
+    ).toEqual({
+      port: 8080,
+      databasePath: resolve('other/shop.db'),
+      cookieSecure: false,
+    });
   });
 
   test.each(['', 'abc', '0', '-1', '3000.5', '65536'])(
@@ -28,4 +37,17 @@ describe('loadConfig', () => {
       'DATABASE_PATH must not be empty',
     );
   });
+
+  test('accepts COOKIE_SECURE "true"', () => {
+    expect(loadConfig({ COOKIE_SECURE: 'true' }).cookieSecure).toBe(true);
+  });
+
+  test.each(['', 'TRUE', '1', 'no', ' false'])(
+    'rejects COOKIE_SECURE "%s"',
+    (value) => {
+      expect(() => loadConfig({ COOKIE_SECURE: value })).toThrow(
+        'COOKIE_SECURE must be',
+      );
+    },
+  );
 });

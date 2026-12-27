@@ -11,3 +11,14 @@ export const employees = sqliteTable('employees', {
     .notNull()
     .$defaultFn(() => new Date()),
 });
+
+export const sessions = sqliteTable('sessions', {
+  /** SHA-256 of the token. The raw token exists only in the cookie. */
+  tokenHash: text('token_hash').primaryKey(),
+  employeeId: integer('employee_id')
+    .notNull()
+    .references(() => employees.id),
+  /** In milliseconds, so that a session lasts exactly seven days. */
+  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+});

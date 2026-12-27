@@ -28,11 +28,26 @@ describe('GET /health', () => {
     const path = join(directory.path, 'missing', 'test.db');
     connection = openDatabase(path);
 
-    const response = await request(createApp(connection.db)).get('/health');
+    const response = await request(
+      createApp(connection.db, { cookieSecure: true }),
+    ).get('/health');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok' });
     expect(existsSync(path)).toBe(true);
+  });
+
+  test('ignores a request body', async () => {
+    connection = openDatabase(join(directory.path, 'test.db'));
+
+    const response = await request(
+      createApp(connection.db, { cookieSecure: true }),
+    )
+      .get('/health')
+      .type('json')
+      .send('{malformed');
+
+    expect(response.status).toBe(200);
   });
 
   test('returns 503 when the database file is corrupted', async () => {
@@ -41,7 +56,9 @@ describe('GET /health', () => {
     writeFileSync(path, 'not a database '.repeat(100));
     connection = openDatabase(path);
 
-    const response = await request(createApp(connection.db)).get('/health');
+    const response = await request(
+      createApp(connection.db, { cookieSecure: true }),
+    ).get('/health');
 
     expect(response.status).toBe(503);
     expect(response.body).toEqual({ status: 'error' });

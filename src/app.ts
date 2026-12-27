@@ -1,12 +1,23 @@
 import express, { type Express } from 'express';
+import { createAuthRouter } from './auth/auth.router.ts';
+import { requireSession } from './auth/require-session.ts';
+import type { Config } from './config.ts';
 import type { Database } from './db/database.ts';
 import { errorHandler, notFoundHandler } from './errors.ts';
 import { createHealthRouter } from './health/health.router.ts';
+import { jsonBody } from './json-body.ts';
 
-export function createApp(db: Database): Express {
+export type AppOptions = Pick<Config, 'cookieSecure'>;
+
+export function createApp(db: Database, options: AppOptions): Express {
   const app = express();
 
+  // Stays first, so that every route added below is protected.
+  app.use(requireSession(db));
+
   app.use('/health', createHealthRouter(db));
+  app.use(jsonBody);
+  app.use('/auth', createAuthRouter(db, options));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

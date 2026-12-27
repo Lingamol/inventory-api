@@ -2,7 +2,7 @@
 
 Inventory API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is at an early stage: it stores employees, but its only endpoint is `GET /health`.
+The project is at an early stage: employees can log in and out, but there are no inventory endpoints yet.
 
 ## Requirements
 
@@ -25,10 +25,13 @@ npm start
 
 Defaults work without any setup. To change them, copy `.env.example` to `.env`.
 
-| Variable        | Default               | Description                      |
-| --------------- | --------------------- | -------------------------------- |
-| `PORT`          | `3000`                | HTTP port, from 1 to 65535       |
-| `DATABASE_PATH` | `./data/inventory.db` | Path to the SQLite database file |
+| Variable        | Default               | Description                                                |
+| --------------- | --------------------- | ---------------------------------------------------------- |
+| `PORT`          | `3000`                | HTTP port, from 1 to 65535                                 |
+| `DATABASE_PATH` | `./data/inventory.db` | Path to the SQLite database file                           |
+| `COOKIE_SECURE` | `true`                | `true` or `false`: send the session cookie only over HTTPS |
+
+With `COOKIE_SECURE=true`, clients do not send the session cookie over plain HTTP. Some browsers make an exception for `localhost`, others do not. Set it to `false` for a local network without HTTPS, or if login does not last during local development.
 
 ## Commands
 
@@ -58,12 +61,40 @@ Run the command again to create another admin. It never changes an existing empl
 
 ## Endpoints
 
+Every request needs a session, except `GET /health` and `POST /auth/login`. This includes unknown routes and any endpoint added later. Without a valid session the response is `401` with the code `UNAUTHENTICATED`.
+
+A session starts at login and ends at logout, or seven days after login. It also stops working when the employee is deactivated. Using it does not extend it. The client keeps it in the `session` cookie.
+
 ### `GET /health`
 
 Checks that the server runs and can read its database.
 
 - `200` with `{"status":"ok"}`
 - `503` with `{"status":"error"}` when the database cannot be read
+
+### `POST /auth/login`
+
+Logs an employee in. The username works in any letter case.
+
+```json
+{ "username": "olena", "password": "correct horse battery" }
+```
+
+- `200` with the employee, and sets the `session` cookie:
+
+  ```json
+  { "id": 1, "username": "olena", "role": "admin", "active": true }
+  ```
+
+- `401` with the code `INVALID_CREDENTIALS` when the username is unknown, the password is wrong or the employee is deactivated
+
+### `GET /auth/me`
+
+- `200` with the logged-in employee, in the same format as login
+
+### `POST /auth/logout`
+
+- `204`. Ends the current session and clears the cookie. Sessions on other clients keep working.
 
 ### Errors
 
@@ -73,10 +104,20 @@ Other errors use one JSON format:
 { "error": { "code": "NOT_FOUND", "message": "Route not found" } }
 ```
 
+| Status | Code                  | When                                                          |
+| ------ | --------------------- | ------------------------------------------------------------- |
+| `400`  | `VALIDATION_ERROR`    | Malformed JSON, or a missing, unknown or invalid field        |
+| `401`  | `UNAUTHENTICATED`     | No valid session                                              |
+| `401`  | `INVALID_CREDENTIALS` | Login failed                                                  |
+| `404`  | `NOT_FOUND`           | Unknown route, with a valid session                           |
+| `413`  | `PAYLOAD_TOO_LARGE`   | The request body is too large                                 |
+| `500`  | `INTERNAL_ERROR`      | Unexpected error                                              |
+
 ## Project structure
 
 - `src/server.ts`: opens the database and the port
-- `src/app.ts`: builds the Express app from a database connection
+- `src/app.ts`: builds the Express app from a database connection and settings
+- `src/auth/`: login, logout, sessions and the check that protects every route
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: employees, username and password rules, and the admin creation command
 - `src/db/`: database connection and Drizzle schema

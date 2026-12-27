@@ -1,5 +1,17 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 
+/** An error that the client is told about. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export const notFoundHandler: RequestHandler = (_req, res) => {
   res
     .status(404)
@@ -7,6 +19,12 @@ export const notFoundHandler: RequestHandler = (_req, res) => {
 };
 
 export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+  if (error instanceof ApiError && !res.headersSent) {
+    res
+      .status(error.status)
+      .json({ error: { code: error.code, message: error.message } });
+    return;
+  }
   console.error('Unhandled request error:', error);
   if (res.headersSent) {
     next(error);

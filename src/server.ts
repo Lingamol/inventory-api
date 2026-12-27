@@ -9,7 +9,7 @@ const config = loadConfig(process.env);
 const { db, close } = openDatabase(config.databasePath);
 console.log(`Database: ${config.databasePath}`);
 
-const server = createApp(db).listen(config.port, (error) => {
+const server = createApp(db, config).listen(config.port, (error) => {
   if (error) {
     console.error('Server failed to start:', error);
     close();

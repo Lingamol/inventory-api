@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Database } from '../db/database.ts';
 import { employees } from '../db/schema.ts';
+import { type Employee, employeeColumns } from './employee.ts';
 import { hashPassword, validateNewPassword } from './password.ts';
 import { parseUsername } from './username.ts';
 
@@ -9,11 +10,6 @@ export interface CreateAdminInput {
   password: string;
   passwordConfirmation: string;
 }
-
-export type Employee = Pick<
-  typeof employees.$inferSelect,
-  'id' | 'username' | 'role' | 'active'
->;
 
 /** Creates an active admin. Never changes an existing employee. */
 export async function createAdmin(
@@ -32,12 +28,7 @@ export async function createAdmin(
     .insert(employees)
     .values({ username, passwordHash, role: 'admin' })
     .onConflictDoNothing({ target: employees.username })
-    .returning({
-      id: employees.id,
-      username: employees.username,
-      role: employees.role,
-      active: employees.active,
-    })
+    .returning(employeeColumns)
     .get();
   // The types miss that a conflict returns no row.
   if (admin === undefined) {
