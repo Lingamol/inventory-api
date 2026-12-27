@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 (Let admins create and list employees)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `PATCH /employees/:id` accepts `role`, `active` or both, and returns `200` with the employee
 - [ ] A role change applies to the employee's next request in an existing session, without a new login
