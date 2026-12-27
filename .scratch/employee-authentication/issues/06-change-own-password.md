@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Limit failed login attempts)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `PUT /auth/password` with the correct `currentPassword` and a valid `newPassword` returns `204`
 - [ ] Afterwards the new password works for login and the old one does not
