@@ -1,5 +1,6 @@
 import { products } from '../db/schema.ts';
-import { validationError } from '../errors.ts';
+import { ApiError, validationError } from '../errors.ts';
+import { hasNonLatinLetter, parseCode } from '../text.ts';
 
 const MAX_SKU_LENGTH = 32;
 const MAX_NAME_LENGTH = 200;
@@ -8,8 +9,9 @@ const MAX_NAME_LENGTH = 200;
 export type Product = Pick<
   typeof products.$inferSelect,
   'id' | 'sku' | 'name' | 'unit' | 'active'
->;
+> & { stock: number };
 
+/** The stored part of a product. `readStock` gives its stock. */
 export const productColumns = {
   id: products.id,
   sku: products.sku,
@@ -18,15 +20,18 @@ export const productColumns = {
   active: products.active,
 };
 
+/** `ids` are the ids that no product has. */
+export function productNotFound(...ids: number[]): ApiError {
+  return new ApiError(
+    404,
+    'PRODUCT_NOT_FOUND',
+    `No product with id ${ids.join(', ')}`,
+  );
+}
+
 /** Converts an SKU to its stored form, or throws when it is invalid. */
 export function parseSku(input: string): string {
-  const sku = input.trim().toUpperCase();
-  if (!/^[A-Z0-9._/-]+$/.test(sku) || sku.length > MAX_SKU_LENGTH) {
-    throw validationError(
-      `SKU must be 1 to ${MAX_SKU_LENGTH} characters from A-Z, 0-9, ".", "_", "-" and "/"`,
-    );
-  }
-  return sku;
+  return parseCode('SKU', input, MAX_SKU_LENGTH);
 }
 
 /** Converts a product name to its stored form, or throws when it is invalid. */
@@ -53,14 +58,4 @@ export function parseUnit(value: unknown): Product['unit'] {
     );
   }
   return unit;
-}
-
-/**
- * Tells whether a text has a letter of another script. Letters and accents that
- * scripts share, such as the micro sign and combining accents, do not count.
- */
-function hasNonLatinLetter(text: string): boolean {
-  return /(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])[\p{L}\p{M}]/u.test(
-    text,
-  );
 }

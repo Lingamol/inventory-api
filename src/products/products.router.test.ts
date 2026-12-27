@@ -42,6 +42,7 @@ describe('/products', () => {
         name: 'Green tea',
         unit: 'pcs',
         active: true,
+        stock: 0,
       });
     });
 
@@ -215,6 +216,7 @@ describe('/products', () => {
           name: 'Old tea',
           unit: 'kg',
           active: false,
+          stock: 0,
         },
       ]);
     });

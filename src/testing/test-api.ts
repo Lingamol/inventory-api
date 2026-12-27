@@ -5,9 +5,13 @@ import request, { type Response } from 'supertest';
 import { type AppOptions, createApp } from '../app.ts';
 import { type Database, openDatabase } from '../db/database.ts';
 import { employees } from '../db/schema.ts';
+import type { Employee } from '../employees/employee.ts';
 import { hashPassword } from '../employees/password.ts';
 import { migrateDatabase } from './migrate-database.ts';
 import { createTempDirectory } from './temp-directory.ts';
+
+/** Sends requests as one logged-in employee. */
+export type Agent = ReturnType<typeof request.agent>;
 
 export const PASSWORD = 'correct horse battery';
 
@@ -32,6 +36,8 @@ export interface TestApi {
     values: Partial<typeof employees.$inferInsert> & { username: string },
   ) => Promise<void>;
   login: (username: string, password?: string) => Promise<Response>;
+  /** Adds an employee with a cheap password hash and logs them in. */
+  signIn: (username: string, role?: Employee['role']) => Promise<Agent>;
   close: () => void;
 }
 
@@ -44,22 +50,30 @@ export function createTestApi(
   migrateDatabase(db);
   const app = createApp(db, options);
 
+  const addEmployee: TestApi['addEmployee'] = async (values) => {
+    passwordHash ??= hashPassword(PASSWORD);
+    db.insert(employees)
+      .values({
+        role: 'storekeeper',
+        passwordHash: await passwordHash,
+        ...values,
+      })
+      .run();
+  };
+  const login: TestApi['login'] = async (username, password = PASSWORD) =>
+    request(app).post('/auth/login').send({ username, password });
+
   return {
     app,
     db,
     directory: directory.path,
-    addEmployee: async (values) => {
-      passwordHash ??= hashPassword(PASSWORD);
-      db.insert(employees)
-        .values({
-          role: 'storekeeper',
-          passwordHash: await passwordHash,
-          ...values,
-        })
-        .run();
+    addEmployee,
+    login,
+    signIn: async (username, role = 'storekeeper') => {
+      await addEmployee({ username, role, passwordHash: CHEAP_HASH });
+      const cookie = sessionCookie(await login(username));
+      return request.agent(app).set('Cookie', cookie);
     },
-    login: async (username, password = PASSWORD) =>
-      request(app).post('/auth/login').send({ username, password }),
     close: () => {
       close();
       directory.remove();

@@ -4,6 +4,7 @@ import { LoginAttempts } from './auth/login-attempts.ts';
 import { requireSession } from './auth/require-session.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db/database.ts';
+import { createDocumentsRouter } from './documents/documents.router.ts';
 import { createEmployeesRouter } from './employees/employees.router.ts';
 import { errorHandler, notFoundHandler } from './errors.ts';
 import { createHealthRouter } from './health/health.router.ts';
@@ -27,6 +28,7 @@ export function createApp(db: Database, options: AppOptions): Express {
   app.use('/auth', createAuthRouter(db, loginAttempts, options));
   app.use('/employees', createEmployeesRouter(db, loginAttempts));
   app.use('/products', createProductsRouter(db));
+  app.use(createDocumentsRouter(db));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

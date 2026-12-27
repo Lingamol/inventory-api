@@ -6,6 +6,7 @@ import type { Database } from '../db/database.ts';
 import { employees } from '../db/schema.ts';
 import { validationError } from '../errors.ts';
 import { parseFields, parseString } from '../json-body.ts';
+import { parseId } from '../path-id.ts';
 import { type CreateEmployeeInput, createEmployee } from './create-employee.ts';
 import { employeeColumns, parseRole } from './employee.ts';
 import { resetPassword } from './reset-password.ts';
@@ -40,12 +41,12 @@ export function createEmployeesRouter(
   });
 
   router.patch('/:id', (req, res) => {
-    const id = parseId(req.params.id);
+    const id = parseId('Employee', req.params.id);
     res.json(updateEmployee(db, id, parseChanges(req.body)));
   });
 
   router.put('/:id/password', async (req, res) => {
-    const id = parseId(req.params.id);
+    const id = parseId('Employee', req.params.id);
     await resetPassword(
       db,
       loginAttempts,
@@ -70,14 +71,6 @@ function parseNewEmployee(body: unknown): CreateEmployeeInput {
     password: parseString('password', password),
     role: parseRole(role),
   };
-}
-
-function parseId(value: string): number {
-  const id = Number(value);
-  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(id)) {
-    throw validationError('Employee id must be a positive integer');
-  }
-  return id;
 }
 
 function parseChanges(body: unknown): EmployeeChanges {

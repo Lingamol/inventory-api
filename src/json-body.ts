@@ -10,13 +10,17 @@ export const jsonBody: RequestHandler = (req, res, next) => {
   });
 };
 
-/** Returns the fields of a JSON object that has no other fields than `names`. */
+/**
+ * Returns the fields of a JSON object that has no other fields than `names`.
+ * `subject` names the object in the error message.
+ */
 export function parseFields<Name extends string>(
   body: unknown,
   names: readonly Name[],
+  subject = 'Request body',
 ): Partial<Record<Name, unknown>> {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw validationError('Request body must be a JSON object');
+    throw validationError(`${subject} must be a JSON object`);
   }
   const allowed: readonly string[] = names;
   if (Object.keys(body).some((name) => !allowed.includes(name))) {

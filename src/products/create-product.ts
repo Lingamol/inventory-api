@@ -28,5 +28,5 @@ export function createProduct(
   if (product === undefined) {
     throw new ApiError(409, 'SKU_TAKEN', `SKU "${sku}" is taken`);
   }
-  return product;
+  return { ...product, stock: 0 };
 }

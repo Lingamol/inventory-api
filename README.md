@@ -2,7 +2,7 @@
 
 Inventory API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create and list products. Stock, receipts and issues are not available yet.
+The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create products, record receipts and see the stock. Issues are not available yet.
 
 ## Requirements
 
@@ -197,8 +197,10 @@ Spaces at both ends of the SKU and the name are removed before the checks.
 - `201` with the new product:
 
   ```json
-  { "id": 1, "sku": "TEA-1", "name": "Green tea", "unit": "pcs", "active": true }
+  { "id": 1, "sku": "TEA-1", "name": "Green tea", "unit": "pcs", "active": true, "stock": 0 }
   ```
+
+  `stock` is the quantity that the inventory holds now, in the product's unit. It is calculated from the recorded documents.
 
 - `400` with the code `VALIDATION_ERROR` when a field is missing, unknown or breaks the rules
 - `409` with the code `SKU_TAKEN` when the SKU exists in any letter case, including on a deactivated product
@@ -209,6 +211,74 @@ Unless the response is `201`, nothing is created.
 
 - `200` with an array of all products, including deactivated ones. Each has the same format as above. They are in English alphabetical order by name without regard to letter case, then ordered by id.
 
+### `POST /receipts`
+
+Records products that enter the inventory and adds them to the stock. A receipt is a document with one or more lines, and it is saved whole or not at all.
+
+The request needs an `Idempotency-Key` header with a UUID made by the client:
+
+```http
+Idempotency-Key: 3f2b8c1e-7d4a-4e9b-a1c5-6d8e9f0a1b2c
+```
+
+```json
+{
+  "reason": "supplier_delivery",
+  "documentNumber": "inv-1",
+  "documentDate": "2026-01-15",
+  "note": "Two boxes",
+  "lines": [{ "productId": 1, "quantity": 10 }]
+}
+```
+
+- The reason is `supplier_delivery`, `customer_return`, `stocktake_surplus`, `opening_stock` or `other`.
+- The document number is the number on the paper that confirms the receipt. It has 1 to 64 characters from `A-Z`, `0-9`, `.`, `_`, `-` and `/`. Small letters are converted to upper case.
+- The document date is the date on that paper, as `YYYY-MM-DD`. It cannot be later than today in the server's local time zone. It is information only: stock changes when the receipt is recorded.
+- The note has up to 500 characters, and its letters must be from the Latin script, as in a product name. It is optional, except with the reason `other`.
+- There are 1 to 200 lines, each with another product.
+- A quantity is greater than 0 and at most 1,000,000. It is a whole number for `pcs` and has up to three decimal places for other units. Other quantities are refused, not rounded.
+
+Spaces at both ends of the document number and the note are removed before the checks.
+
+- `201` with the new document:
+
+  ```json
+  {
+    "id": 1,
+    "kind": "receipt",
+    "reason": "supplier_delivery",
+    "documentNumber": "INV-1",
+    "documentDate": "2026-01-15",
+    "note": "Two boxes",
+    "recordedBy": { "id": 2, "username": "taras" },
+    "recordedAt": "2026-01-16T09:30:00.000Z",
+    "cancelledBy": null,
+    "cancelledAt": null,
+    "lines": [
+      {
+        "movementId": 1,
+        "product": { "id": 1, "sku": "TEA-1", "name": "Green tea", "unit": "pcs" },
+        "quantity": 10
+      }
+    ]
+  }
+  ```
+
+- `200` with the existing document when the same employee has already sent the same data with this key. Nothing is recorded again.
+- `400` with the code `VALIDATION_ERROR` when the key is missing or is not a UUID, a field is missing, unknown or breaks the rules, or the product's unit does not allow the quantity
+- `404` with the code `PRODUCT_NOT_FOUND` when a product in a line does not exist
+- `409` with the code `IDEMPOTENCY_KEY_REUSED` when the key belongs to a document with other data or from another employee
+
+Unless the response is `201`, nothing is recorded.
+
+Make a new key for each new receipt, and keep the key when you send a request again, for example after a lost connection. The letter case of the key does not matter. A failed request does not use up its key.
+
+### `GET /documents/:id`
+
+- `200` with the document, in the same format as above
+- `400` with the code `VALIDATION_ERROR` when the id is invalid
+- `404` with the code `DOCUMENT_NOT_FOUND` when no document has this id
+
 ### Errors
 
 Other errors use one JSON format:
@@ -217,20 +287,23 @@ Other errors use one JSON format:
 { "error": { "code": "NOT_FOUND", "message": "Route not found" } }
 ```
 
-| Status | Code                  | When                                                          |
-| ------ | --------------------- | ------------------------------------------------------------- |
-| `400`  | `VALIDATION_ERROR`    | Malformed JSON, or a missing, unknown or invalid field or id  |
-| `401`  | `UNAUTHENTICATED`     | No valid session                                              |
-| `401`  | `INVALID_CREDENTIALS` | Login failed, or the current password is wrong                |
-| `403`  | `FORBIDDEN`           | A storekeeper calls an endpoint for admins only               |
-| `404`  | `NOT_FOUND`           | Unknown route, with a valid session                           |
-| `404`  | `EMPLOYEE_NOT_FOUND`  | No employee with this id                                      |
-| `409`  | `USERNAME_TAKEN`      | The username of a new employee exists already                 |
-| `409`  | `LAST_ADMIN`          | The change would leave no active admin                        |
-| `409`  | `SKU_TAKEN`           | The SKU of a new product exists already                       |
-| `413`  | `PAYLOAD_TOO_LARGE`   | The request body is too large                                 |
-| `429`  | `TOO_MANY_ATTEMPTS`   | Too many failed logins or wrong current passwords             |
-| `500`  | `INTERNAL_ERROR`      | Unexpected error                                              |
+| Status | Code                     | When                                                                 |
+| ------ | ------------------------ | -------------------------------------------------------------------- |
+| `400`  | `VALIDATION_ERROR`       | Malformed JSON, or a missing, unknown or invalid field, id or header |
+| `401`  | `UNAUTHENTICATED`        | No valid session                                                     |
+| `401`  | `INVALID_CREDENTIALS`    | Login failed, or the current password is wrong                       |
+| `403`  | `FORBIDDEN`              | A storekeeper calls an endpoint for admins only                      |
+| `404`  | `NOT_FOUND`              | Unknown route, with a valid session                                  |
+| `404`  | `EMPLOYEE_NOT_FOUND`     | No employee with this id                                             |
+| `404`  | `PRODUCT_NOT_FOUND`      | No product with this id                                              |
+| `404`  | `DOCUMENT_NOT_FOUND`     | No document with this id                                             |
+| `409`  | `USERNAME_TAKEN`         | The username of a new employee exists already                        |
+| `409`  | `LAST_ADMIN`             | The change would leave no active admin                               |
+| `409`  | `SKU_TAKEN`              | The SKU of a new product exists already                              |
+| `409`  | `IDEMPOTENCY_KEY_REUSED` | The key belongs to a document with other data or another employee    |
+| `413`  | `PAYLOAD_TOO_LARGE`      | The request body is too large                                        |
+| `429`  | `TOO_MANY_ATTEMPTS`      | Too many failed logins or wrong current passwords                    |
+| `500`  | `INTERNAL_ERROR`         | Unexpected error                                                     |
 
 ## Project structure
 
@@ -239,6 +312,7 @@ Other errors use one JSON format:
 - `src/auth/`: login, the login attempt limit, logout, changing one's own password, sessions, the check that protects every route and the check for admins
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: creating, listing and changing employees, resetting their passwords, username and password rules, and the admin creation command
-- `src/products/`: creating and listing products, and the rules for SKUs, names and units
+- `src/products/`: creating and listing products, their stock, and the rules for SKUs, names, units and quantities
+- `src/documents/`: recording receipts and reading documents, the rules for their fields, and the protection from repeated requests
 - `src/db/`: database connection and Drizzle schema
 - `docs/adr/`: architecture decisions
