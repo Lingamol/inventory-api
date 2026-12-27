@@ -1,9 +1,8 @@
-import { once } from 'node:events';
-import { createServer } from 'node:http';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { employees, sessions } from '../db/schema.ts';
 import { hashPassword } from '../employees/password.ts';
+import { interfereWhileHashing } from '../testing/interfere-while-hashing.ts';
 import {
   CHEAP_HASH,
   createTestApi,
@@ -219,33 +218,20 @@ describe('PUT /auth/password', () => {
         },
       ],
     ])('changes nothing when %s meanwhile', async (_case, interfere) => {
-      const server = createServer(api.app).listen(0);
-      await once(server, 'listening');
-      let interfered = false;
-      server.prependListener('request', (req) => {
-        // The body is complete, so verification has started by the next turn.
-        req.once('end', () => {
-          setImmediate(() => {
-            interfere();
-            interfered = true;
-          });
-        });
-      });
+      const response = await interfereWhileHashing(
+        api.app,
+        interfere,
+        (server) =>
+          request(server)
+            .put('/auth/password')
+            .set('Cookie', cookie)
+            .send(VALID),
+      );
 
-      try {
-        const response = await request(server)
-          .put('/auth/password')
-          .set('Cookie', cookie)
-          .send(VALID);
-
-        expect(interfered).toBe(true);
-        expect(response.status).toBe(401);
-        expect(response.body.error.code).toBe('UNAUTHENTICATED');
-        api.db.update(employees).set({ active: true }).run();
-        expect((await api.login('olena', PASSWORD)).status).toBe(200);
-      } finally {
-        server.close();
-      }
+      expect(response.status).toBe(401);
+      expect(response.body.error.code).toBe('UNAUTHENTICATED');
+      api.db.update(employees).set({ active: true }).run();
+      expect((await api.login('olena', PASSWORD)).status).toBe(200);
     });
 
     test('only one of two parallel changes in one session succeeds', async () => {

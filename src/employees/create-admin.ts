@@ -19,7 +19,7 @@ export async function createAdmin(
   }
   checkMigrated(db);
 
-  return createEmployee(db, {
+  return createEmployee(db, null, {
     username: input.username,
     password: input.password,
     role: 'admin',

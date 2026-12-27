@@ -1,8 +1,7 @@
-import { once } from 'node:events';
-import { createServer } from 'node:http';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { employees, sessions } from '../db/schema.ts';
+import { interfereWhileHashing } from '../testing/interfere-while-hashing.ts';
 import {
   CHEAP_HASH,
   createTestApi,
@@ -225,32 +224,19 @@ describe('PUT /employees/:id/password', () => {
   ])(
     'changes nothing when the calling admin %s meanwhile',
     async (_case, interfere, status, code) => {
-      const server = createServer(api.app).listen(0);
-      await once(server, 'listening');
-      let interfered = false;
-      server.prependListener('request', (req) => {
-        // The body is complete, so hashing has started by the next turn.
-        req.once('end', () => {
-          setImmediate(() => {
-            interfere();
-            interfered = true;
-          });
-        });
-      });
+      const response = await interfereWhileHashing(
+        api.app,
+        interfere,
+        (server) =>
+          request(server)
+            .put(`/employees/${tarasId}/password`)
+            .set('Cookie', adminCookie)
+            .send({ password: NEW_PASSWORD }),
+      );
 
-      try {
-        const response = await request(server)
-          .put(`/employees/${tarasId}/password`)
-          .set('Cookie', adminCookie)
-          .send({ password: NEW_PASSWORD });
-
-        expect(interfered).toBe(true);
-        expect(response.status).toBe(status);
-        expect(response.body.error.code).toBe(code);
-        expect((await api.login('taras', PASSWORD)).status).toBe(200);
-      } finally {
-        server.close();
-      }
+      expect(response.status).toBe(status);
+      expect(response.body.error.code).toBe(code);
+      expect((await api.login('taras', PASSWORD)).status).toBe(200);
     },
   );
 });

@@ -135,6 +135,10 @@ Admins only. Creates an active employee, who can log in right away. The role is 
   ```
 
 - `409` with the code `USERNAME_TAKEN` when the username exists in any letter case, including on a deactivated employee
+- `403` with the code `FORBIDDEN` when the admin who sent the request is demoted before the employee is saved
+- `401` with the code `UNAUTHENTICATED` when that admin is deactivated or their session ends before the employee is saved
+
+Unless the response is `201`, nothing is created.
 
 ### `GET /employees`
 
@@ -169,6 +173,10 @@ Admins only. Sets a new password for an employee who has forgotten theirs. The p
 - `204`. All of the employee's sessions end, and they can log in with the new password immediately, even if their username was locked by failed logins.
 - `400` with the code `VALIDATION_ERROR` when the id is invalid, the password is missing or breaks the rules, or there is an unknown field
 - `404` with the code `EMPLOYEE_NOT_FOUND` when no employee has this id
+- `403` with the code `FORBIDDEN` when the admin who sent the request is demoted before the password is saved
+- `401` with the code `UNAUTHENTICATED` when that admin is deactivated or their session ends before the password is saved
+
+Unless the response is `204`, the password stays the same.
 
 A deactivated employee stays deactivated. Admins who reset their own password this way are logged out too. To stay logged in, use [`PUT /auth/password`](#put-authpassword).
 

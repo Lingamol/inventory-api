@@ -7,6 +7,8 @@ import {
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { employees, sessions } from '../db/schema.ts';
+import { interfereWhileHashing } from '../testing/interfere-while-hashing.ts';
 import {
   createTestApi,
   sessionCookie,
@@ -131,6 +133,62 @@ describe('/employees', () => {
             code: 'USERNAME_TAKEN',
             message: 'Username "taras" is taken',
           },
+        });
+      },
+    );
+
+    describe.each([
+      [
+        'is demoted',
+        () => {
+          api.db.update(employees).set({ role: 'storekeeper' }).run();
+        },
+        403,
+        'FORBIDDEN',
+      ],
+      [
+        'is deactivated',
+        () => {
+          api.db.update(employees).set({ active: false }).run();
+        },
+        401,
+        'UNAUTHENTICATED',
+      ],
+      [
+        'loses their session',
+        () => {
+          api.db.delete(sessions).run();
+        },
+        401,
+        'UNAUTHENTICATED',
+      ],
+    ])(
+      'when the calling admin %s meanwhile',
+      (_case, interfere, status, code) => {
+        function createMeanwhile() {
+          return interfereWhileHashing(api.app, interfere, (server) =>
+            request(server)
+              .post('/employees')
+              .set('Cookie', adminCookie)
+              .send(VALID),
+          );
+        }
+
+        test('creates nothing', async () => {
+          const response = await createMeanwhile();
+
+          expect(response.status).toBe(status);
+          expect(response.body.error.code).toBe(code);
+          expect((await api.login('taras', NEW_PASSWORD)).status).toBe(401);
+        });
+
+        test('does not reveal that the username is taken', async () => {
+          await api.addEmployee({ username: 'taras' });
+
+          const response = await createMeanwhile();
+
+          expect(response.status).toBe(status);
+          expect(response.body.error.code).toBe(code);
         });
       },
     );

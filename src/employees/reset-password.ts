@@ -1,11 +1,9 @@
 import { eq } from 'drizzle-orm';
 import type { LoginAttempts } from '../auth/login-attempts.ts';
-import { checkAdmin } from '../auth/require-admin.ts';
-import { unauthenticated } from '../auth/require-session.ts';
+import { recheckAdmin } from '../auth/require-admin.ts';
 import {
   type CurrentSession,
   deleteEmployeeSessions,
-  findSessionByHash,
 } from '../auth/sessions.ts';
 import type { Database } from '../db/database.ts';
 import { employees } from '../db/schema.ts';
@@ -28,14 +26,7 @@ export async function resetPassword(
   const passwordHash = await hashPassword(password);
 
   const { username } = db.transaction((tx) => {
-    // The caller may have lost their session or role while the password was
-    // being hashed.
-    const session = findSessionByHash(tx, caller.tokenHash);
-    if (session === undefined) {
-      throw unauthenticated();
-    }
-    checkAdmin(session.employee);
-
+    recheckAdmin(tx, caller);
     const employee = tx
       .update(employees)
       .set({ passwordHash })

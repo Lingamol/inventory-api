@@ -31,7 +31,11 @@ export function createEmployeesRouter(
   });
 
   router.post('/', async (req, res) => {
-    const employee = await createEmployee(db, parseNewEmployee(req.body));
+    const employee = await createEmployee(
+      db,
+      currentSession(res),
+      parseNewEmployee(req.body),
+    );
     res.status(201).json(employee);
   });
 
