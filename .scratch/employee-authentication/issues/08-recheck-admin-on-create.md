@@ -4,7 +4,7 @@
 
 **Blocked by:** 07 (Let admins reset an employee's password)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] If the calling admin is demoted while the password is being hashed, the response is `403 FORBIDDEN` and no employee is created
 - [ ] If the calling admin is deactivated or their session ends while the password is being hashed, the response is `401 UNAUTHENTICATED` and no employee is created
