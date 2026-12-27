@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Create an admin from the command line)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A generated migration creates sessions as described in the spec
 - [ ] `POST /auth/login` returns `200` with the employee and sets the `session` cookie; the username works in any letter case
