@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /products` accepts `sku`, `name` and `unit`, and returns `201` with `id`, `sku`, `name`, `unit` and `active: true`. The `stock` field comes with ticket 02.
 - [ ] The SKU is stored and returned in upper case. An SKU that exists in any letter case gives `409 SKU_TAKEN` and creates nothing.
