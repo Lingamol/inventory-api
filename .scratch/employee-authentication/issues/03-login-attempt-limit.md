@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (Log in and protect every route by default)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The first five failures within 15 minutes return `401`; after that every attempt returns `429 TOO_MANY_ATTEMPTS` with a `Retry-After` header, even with the correct password
 - [ ] Login works again once 15 minutes have passed since the fifth failure
