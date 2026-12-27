@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Limit failed login attempts), 04 (Let admins create and list employees)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `PUT /employees/:id/password` with a valid `password` returns `204`
 - [ ] Afterwards the new password works for login and the old one does not
