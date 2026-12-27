@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A generated migration creates employees as described in the spec; it is still applied only with `npm run db:migrate`
 - [ ] The command creates an active employee with the admin role, and can be run again to create another admin
