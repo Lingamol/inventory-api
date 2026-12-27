@@ -65,7 +65,7 @@ Every request needs a session, except `GET /health` and `POST /auth/login`. This
 
 Every employee has one role, `admin` or `storekeeper`. An endpoint is open to both roles unless it is marked as admins only. There, a storekeeper gets `403` with the code `FORBIDDEN`.
 
-A session starts at login and ends at logout, or seven days after login. It also ends when the employee is deactivated. Using it does not extend it. The client keeps it in the `session` cookie.
+A session starts at login and ends at logout, or seven days after login. It also ends when the employee is deactivated, or changes their password on another client. Using it does not extend it. The client keeps it in the `session` cookie.
 
 ### `GET /health`
 
@@ -91,7 +91,7 @@ Logs an employee in. The username works in any letter case.
 - `401` with the code `INVALID_CREDENTIALS` when the username is unknown, the password is wrong or the employee is deactivated
 - `429` with the code `TOO_MANY_ATTEMPTS` when the username has too many failed logins. The `Retry-After` header says how many seconds to wait.
 
-After five failed logins for one username within 15 minutes, every further login for it is refused until 15 minutes have passed since the fifth failure, even with the correct password. Letter case does not matter, and usernames that do not exist are limited in the same way. A successful login clears the count. Existing sessions keep working. The count is kept in memory, so it is lost when the server restarts.
+After five failed logins for one username within 15 minutes, every further login for it is refused until 15 minutes have passed since the fifth failure, even with the correct password. Letter case does not matter, and usernames that do not exist are limited in the same way. A wrong current password in [`PUT /auth/password`](#put-authpassword) counts as a failed login too. A successful login or password change clears the count. Existing sessions keep working. The count is kept in memory, so it is lost when the server restarts.
 
 ### `GET /auth/me`
 
@@ -100,6 +100,25 @@ After five failed logins for one username within 15 minutes, every further login
 ### `POST /auth/logout`
 
 - `204`. Ends the current session and clears the cookie. Sessions on other clients keep working.
+
+### `PUT /auth/password`
+
+Changes the password of the logged-in employee. The new password has 12 to 128 characters, with no other rules.
+
+```json
+{
+  "currentPassword": "correct horse battery",
+  "newPassword": "a brand new passphrase"
+}
+```
+
+- `204`. The current session keeps working, and the employee's sessions on other clients end.
+- `400` with the code `VALIDATION_ERROR` when a field is missing or unknown, or the new password breaks the rules
+- `401` with the code `INVALID_CREDENTIALS` when the current password is wrong. The current session keeps working.
+- `401` with the code `UNAUTHENTICATED` when there is no valid session, or it ends before the change is saved
+- `429` with the code `TOO_MANY_ATTEMPTS` when the username has too many failed attempts, with the same limit and `Retry-After` header as [login](#post-authlogin)
+
+Unless the response is `204`, the password stays the same.
 
 ### `POST /employees`
 
@@ -151,21 +170,21 @@ Other errors use one JSON format:
 | ------ | --------------------- | ------------------------------------------------------------- |
 | `400`  | `VALIDATION_ERROR`    | Malformed JSON, or a missing, unknown or invalid field or id  |
 | `401`  | `UNAUTHENTICATED`     | No valid session                                              |
-| `401`  | `INVALID_CREDENTIALS` | Login failed                                                  |
+| `401`  | `INVALID_CREDENTIALS` | Login failed, or the current password is wrong                |
 | `403`  | `FORBIDDEN`           | A storekeeper calls an endpoint for admins only               |
 | `404`  | `NOT_FOUND`           | Unknown route, with a valid session                           |
 | `404`  | `EMPLOYEE_NOT_FOUND`  | No employee with this id                                      |
 | `409`  | `USERNAME_TAKEN`      | The username of a new employee exists already                 |
 | `409`  | `LAST_ADMIN`          | The change would leave no active admin                        |
 | `413`  | `PAYLOAD_TOO_LARGE`   | The request body is too large                                 |
-| `429`  | `TOO_MANY_ATTEMPTS`   | Too many failed logins for this username                      |
+| `429`  | `TOO_MANY_ATTEMPTS`   | Too many failed logins or wrong current passwords             |
 | `500`  | `INTERNAL_ERROR`      | Unexpected error                                              |
 
 ## Project structure
 
 - `src/server.ts`: opens the database and the port
 - `src/app.ts`: builds the Express app from a database connection and settings
-- `src/auth/`: login, the login attempt limit, logout, sessions, the check that protects every route and the check for admins
+- `src/auth/`: login, the login attempt limit, logout, changing one's own password, sessions, the check that protects every route and the check for admins
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: creating, listing and changing employees, username and password rules, and the admin creation command
 - `src/db/`: database connection and Drizzle schema

@@ -1,7 +1,7 @@
-import { scryptSync } from 'node:crypto';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  CHEAP_HASH,
   createTestApi,
   PASSWORD,
   sessionCookie,
@@ -10,13 +10,6 @@ import {
 
 const MINUTE_MS = 60_000;
 const WRONG_PASSWORD = 'not the password';
-
-// A low cost, because these tests log in many times.
-const CHEAP_HASH = `scrypt$16$8$1$c2FsdA==$${scryptSync(PASSWORD, 'salt', 32, {
-  N: 16,
-  r: 8,
-  p: 1,
-}).toString('base64')}`;
 
 describe('login attempt limit', () => {
   let api: TestApi;

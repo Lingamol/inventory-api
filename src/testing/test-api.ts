@@ -1,3 +1,4 @@
+import { scryptSync } from 'node:crypto';
 import { join } from 'node:path';
 import type { Express } from 'express';
 import request, { type Response } from 'supertest';
@@ -9,6 +10,14 @@ import { migrateDatabase } from './migrate-database.ts';
 import { createTempDirectory } from './temp-directory.ts';
 
 export const PASSWORD = 'correct horse battery';
+
+/** A hash of `PASSWORD` with a low cost, for tests that verify it many times. */
+export const CHEAP_HASH = `scrypt$16$8$1$c2FsdA==$${scryptSync(
+  PASSWORD,
+  'salt',
+  32,
+  { N: 16, r: 8, p: 1 },
+).toString('base64')}`;
 
 // Hashing is slow on purpose, so employees in tests share one hash.
 let passwordHash: Promise<string> | undefined;

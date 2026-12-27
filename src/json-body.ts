@@ -28,6 +28,14 @@ export function parseFields<Name extends string>(
   return body as Partial<Record<Name, unknown>>;
 }
 
+/** Returns the value of a field, or throws when it is not a string. */
+export function parseString(field: string, value: unknown): string {
+  if (typeof value !== 'string') {
+    throw validationError(`"${field}" must be a string`);
+  }
+  return value;
+}
+
 function toClientError(error: unknown): unknown {
   const status = (error as { status?: unknown }).status;
   if (status === 413) {

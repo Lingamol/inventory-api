@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { and, eq, gt, lte } from 'drizzle-orm';
+import { and, eq, gt, lte, ne } from 'drizzle-orm';
 import type { Database } from '../db/database.ts';
 import { employees, sessions } from '../db/schema.ts';
 import { type Employee, employeeColumns } from '../employees/employee.ts';
@@ -18,7 +18,14 @@ export function findSession(
   db: Database,
   token: string,
 ): CurrentSession | undefined {
-  const tokenHash = hashToken(token);
+  return findSessionByHash(db, hashToken(token));
+}
+
+/** Like `findSession`, for a token hash that is already known. */
+export function findSessionByHash(
+  db: Pick<Database, 'select'>,
+  tokenHash: string,
+): CurrentSession | undefined {
   const employee = db
     .select(employeeColumns)
     .from(sessions)
@@ -63,6 +70,22 @@ export function deleteEmployeeSessions(
   employeeId: number,
 ): void {
   db.delete(sessions).where(eq(sessions.employeeId, employeeId)).run();
+}
+
+/** Ends the sessions of an employee, except the one with this token hash. */
+export function deleteOtherSessions(
+  db: Pick<Database, 'delete'>,
+  employeeId: number,
+  tokenHash: string,
+): void {
+  db.delete(sessions)
+    .where(
+      and(
+        eq(sessions.employeeId, employeeId),
+        ne(sessions.tokenHash, tokenHash),
+      ),
+    )
+    .run();
 }
 
 function hashToken(token: string): string {

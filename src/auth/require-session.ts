@@ -17,7 +17,7 @@ export function requireSession(db: Database): RequestHandler {
     const token = readSessionCookie(req);
     const session = token ? findSession(db, token) : undefined;
     if (session === undefined) {
-      throw new ApiError(401, 'UNAUTHENTICATED', 'Login required');
+      throw unauthenticated();
     }
     res.locals.session = session;
     next();
@@ -27,4 +27,8 @@ export function requireSession(db: Database): RequestHandler {
 /** The session of the current request. Not available on public routes. */
 export function currentSession(res: Response): CurrentSession {
   return res.locals.session;
+}
+
+export function unauthenticated(): ApiError {
+  return new ApiError(401, 'UNAUTHENTICATED', 'Login required');
 }

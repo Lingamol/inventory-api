@@ -3,7 +3,7 @@ import { requireAdmin } from '../auth/require-admin.ts';
 import type { Database } from '../db/database.ts';
 import { employees } from '../db/schema.ts';
 import { validationError } from '../errors.ts';
-import { parseFields } from '../json-body.ts';
+import { parseFields, parseString } from '../json-body.ts';
 import { type CreateEmployeeInput, createEmployee } from './create-employee.ts';
 import { employeeColumns, parseRole } from './employee.ts';
 import { type EmployeeChanges, updateEmployee } from './update-employee.ts';
@@ -67,13 +67,6 @@ function parseChanges(body: unknown): EmployeeChanges {
     ...(role !== undefined && { role: parseRole(role) }),
     ...(active !== undefined && { active: parseBoolean('active', active) }),
   };
-}
-
-function parseString(field: string, value: unknown): string {
-  if (typeof value !== 'string') {
-    throw validationError(`"${field}" must be a string`);
-  }
-  return value;
 }
 
 function parseBoolean(field: string, value: unknown): boolean {

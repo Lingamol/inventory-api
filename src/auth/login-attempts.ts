@@ -3,7 +3,10 @@ import { ApiError } from '../errors.ts';
 const MAX_FAILURES = 5;
 const WINDOW_MS = 15 * 60 * 1000;
 
-/** Limits failed logins per normalized username. Kept in memory only. */
+/**
+ * Limits failed logins and wrong current passwords per normalized username.
+ * Kept in memory only.
+ */
 export class LoginAttempts {
   /** Attempt times by username. The latest attempt is always last. */
   readonly #attempts = new Map<string, number[]>();

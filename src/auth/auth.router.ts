@@ -4,7 +4,8 @@ import type { Database } from '../db/database.ts';
 import { MAX_PASSWORD_LENGTH } from '../employees/password.ts';
 import { MAX_USERNAME_LENGTH } from '../employees/username.ts';
 import { validationError } from '../errors.ts';
-import { parseFields } from '../json-body.ts';
+import { parseFields, parseString } from '../json-body.ts';
+import { changePassword, type PasswordChange } from './change-password.ts';
 import { type Credentials, logIn } from './log-in.ts';
 import { LoginAttempts } from './login-attempts.ts';
 import { currentSession } from './require-session.ts';
@@ -38,6 +39,16 @@ export function createAuthRouter(
     res.json(currentSession(res).employee);
   });
 
+  router.put('/password', async (req, res) => {
+    await changePassword(
+      db,
+      loginAttempts,
+      currentSession(res),
+      parsePasswordChange(req.body),
+    );
+    res.status(204).end();
+  });
+
   return router;
 }
 
@@ -46,6 +57,21 @@ function parseCredentials(body: unknown): Credentials {
   return {
     username: parseText('username', username, MAX_USERNAME_LENGTH),
     password: parseText('password', password, MAX_PASSWORD_LENGTH),
+  };
+}
+
+function parsePasswordChange(body: unknown): PasswordChange {
+  const { currentPassword, newPassword } = parseFields(body, [
+    'currentPassword',
+    'newPassword',
+  ]);
+  return {
+    currentPassword: parseText(
+      'currentPassword',
+      currentPassword,
+      MAX_PASSWORD_LENGTH,
+    ),
+    newPassword: parseString('newPassword', newPassword),
   };
 }
 
