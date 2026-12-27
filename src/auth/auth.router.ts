@@ -5,6 +5,7 @@ import { MAX_PASSWORD_LENGTH } from '../employees/password.ts';
 import { MAX_USERNAME_LENGTH } from '../employees/username.ts';
 import { ApiError } from '../errors.ts';
 import { type Credentials, logIn } from './log-in.ts';
+import { LoginAttempts } from './login-attempts.ts';
 import { currentSession } from './require-session.ts';
 import { clearSessionCookie, setSessionCookie } from './session-cookie.ts';
 import { deleteSession } from './sessions.ts';
@@ -14,9 +15,14 @@ export function createAuthRouter(
   { cookieSecure }: Pick<Config, 'cookieSecure'>,
 ): Router {
   const router = Router();
+  const loginAttempts = new LoginAttempts();
 
   router.post('/login', async (req, res) => {
-    const { employee, token } = await logIn(db, parseCredentials(req.body));
+    const { employee, token } = await logIn(
+      db,
+      loginAttempts,
+      parseCredentials(req.body),
+    );
     setSessionCookie(res, token, cookieSecure);
     res.json(employee);
   });

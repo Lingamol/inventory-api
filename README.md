@@ -87,6 +87,9 @@ Logs an employee in. The username works in any letter case.
   ```
 
 - `401` with the code `INVALID_CREDENTIALS` when the username is unknown, the password is wrong or the employee is deactivated
+- `429` with the code `TOO_MANY_ATTEMPTS` when the username has too many failed logins. The `Retry-After` header says how many seconds to wait.
+
+After five failed logins for one username within 15 minutes, every further login for it is refused until 15 minutes have passed since the fifth failure, even with the correct password. Letter case does not matter, and usernames that do not exist are limited in the same way. A successful login clears the count. Existing sessions keep working. The count is kept in memory, so it is lost when the server restarts.
 
 ### `GET /auth/me`
 
@@ -111,13 +114,14 @@ Other errors use one JSON format:
 | `401`  | `INVALID_CREDENTIALS` | Login failed                                                  |
 | `404`  | `NOT_FOUND`           | Unknown route, with a valid session                           |
 | `413`  | `PAYLOAD_TOO_LARGE`   | The request body is too large                                 |
+| `429`  | `TOO_MANY_ATTEMPTS`   | Too many failed logins for this username                      |
 | `500`  | `INTERNAL_ERROR`      | Unexpected error                                              |
 
 ## Project structure
 
 - `src/server.ts`: opens the database and the port
 - `src/app.ts`: builds the Express app from a database connection and settings
-- `src/auth/`: login, logout, sessions and the check that protects every route
+- `src/auth/`: login, the login attempt limit, logout, sessions and the check that protects every route
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: employees, username and password rules, and the admin creation command
 - `src/db/`: database connection and Drizzle schema

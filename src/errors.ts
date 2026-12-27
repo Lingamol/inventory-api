@@ -4,11 +4,18 @@ import type { ErrorRequestHandler, RequestHandler } from 'express';
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly headers: Record<string, string>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    headers: Record<string, string> = {},
+  ) {
     super(message);
     this.status = status;
     this.code = code;
+    this.headers = headers;
   }
 }
 
@@ -22,6 +29,7 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
   if (error instanceof ApiError && !res.headersSent) {
     res
       .status(error.status)
+      .set(error.headers)
       .json({ error: { code: error.code, message: error.message } });
     return;
   }
