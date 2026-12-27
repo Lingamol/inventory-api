@@ -2,7 +2,7 @@
 
 Inventory API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is at an early stage: employees can log in and out, but there are no inventory endpoints yet.
+The project is at an early stage: employees can log in and out and admins can add employees, but there are no inventory endpoints yet.
 
 ## Requirements
 
@@ -63,6 +63,8 @@ Run the command again to create another admin. It never changes an existing empl
 
 Every request needs a session, except `GET /health` and `POST /auth/login`. This includes unknown routes and any endpoint added later. Without a valid session the response is `401` with the code `UNAUTHENTICATED`.
 
+Every employee has one role, `admin` or `storekeeper`. An endpoint is open to both roles unless it is marked as admins only. There, a storekeeper gets `403` with the code `FORBIDDEN`.
+
 A session starts at login and ends at logout, or seven days after login. It also stops working when the employee is deactivated. Using it does not extend it. The client keeps it in the `session` cookie.
 
 ### `GET /health`
@@ -99,6 +101,28 @@ After five failed logins for one username within 15 minutes, every further login
 
 - `204`. Ends the current session and clears the cookie. Sessions on other clients keep working.
 
+### `POST /employees`
+
+Admins only. Creates an active employee, who can log in right away. The role is `admin` or `storekeeper`. The username and password follow the same rules as in [Creating an admin](#creating-an-admin).
+
+```json
+{ "username": "taras", "password": "initial password", "role": "storekeeper" }
+```
+
+- `201` with the new employee:
+
+  ```json
+  { "id": 2, "username": "taras", "role": "storekeeper", "active": true }
+  ```
+
+- `409` with the code `USERNAME_TAKEN` when the username exists in any letter case, including on a deactivated employee
+
+### `GET /employees`
+
+Admins only.
+
+- `200` with an array of all employees, including deactivated ones, ordered by username. Each has the same format as above.
+
 ### Errors
 
 Other errors use one JSON format:
@@ -112,7 +136,9 @@ Other errors use one JSON format:
 | `400`  | `VALIDATION_ERROR`    | Malformed JSON, or a missing, unknown or invalid field        |
 | `401`  | `UNAUTHENTICATED`     | No valid session                                              |
 | `401`  | `INVALID_CREDENTIALS` | Login failed                                                  |
+| `403`  | `FORBIDDEN`           | A storekeeper calls an endpoint for admins only               |
 | `404`  | `NOT_FOUND`           | Unknown route, with a valid session                           |
+| `409`  | `USERNAME_TAKEN`      | The username of a new employee exists already                 |
 | `413`  | `PAYLOAD_TOO_LARGE`   | The request body is too large                                 |
 | `429`  | `TOO_MANY_ATTEMPTS`   | Too many failed logins for this username                      |
 | `500`  | `INTERNAL_ERROR`      | Unexpected error                                              |
@@ -121,8 +147,8 @@ Other errors use one JSON format:
 
 - `src/server.ts`: opens the database and the port
 - `src/app.ts`: builds the Express app from a database connection and settings
-- `src/auth/`: login, the login attempt limit, logout, sessions and the check that protects every route
+- `src/auth/`: login, the login attempt limit, logout, sessions, the check that protects every route and the check for admins
 - `src/health/`: one folder per feature, with its tests
-- `src/employees/`: employees, username and password rules, and the admin creation command
+- `src/employees/`: creating and listing employees, username and password rules, and the admin creation command
 - `src/db/`: database connection and Drizzle schema
 - `docs/adr/`: architecture decisions

@@ -3,7 +3,8 @@ import type { Config } from '../config.ts';
 import type { Database } from '../db/database.ts';
 import { MAX_PASSWORD_LENGTH } from '../employees/password.ts';
 import { MAX_USERNAME_LENGTH } from '../employees/username.ts';
-import { ApiError } from '../errors.ts';
+import { validationError } from '../errors.ts';
+import { parseFields } from '../json-body.ts';
 import { type Credentials, logIn } from './log-in.ts';
 import { LoginAttempts } from './login-attempts.ts';
 import { currentSession } from './require-session.ts';
@@ -41,13 +42,7 @@ export function createAuthRouter(
 }
 
 function parseCredentials(body: unknown): Credentials {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    throw validationError('Request body must be a JSON object');
-  }
-  const { username, password, ...unknown } = body as Record<string, unknown>;
-  if (Object.keys(unknown).length > 0) {
-    throw validationError('Only "username" and "password" are allowed');
-  }
+  const { username, password } = parseFields(body, ['username', 'password']);
   return {
     username: parseText('username', username, MAX_USERNAME_LENGTH),
     password: parseText('password', password, MAX_PASSWORD_LENGTH),
@@ -61,8 +56,4 @@ function parseText(field: string, value: unknown, maxLength: number): string {
     );
   }
   return value;
-}
-
-function validationError(message: string): ApiError {
-  return new ApiError(400, 'VALIDATION_ERROR', message);
 }

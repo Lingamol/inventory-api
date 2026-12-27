@@ -5,6 +5,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { promisify } from 'node:util';
+import { validationError } from '../errors.ts';
 
 const scryptAsync = promisify<string, Buffer, number, ScryptOptions, Buffer>(
   scrypt,
@@ -23,7 +24,7 @@ export const MAX_PASSWORD_LENGTH = 128;
 /** Throws when a new password breaks the length rule. */
 export function validateNewPassword(password: string): void {
   if (password.length < MIN_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
-    throw new Error(
+    throw validationError(
       `Password must be ${MIN_LENGTH} to ${MAX_PASSWORD_LENGTH} characters long`,
     );
   }

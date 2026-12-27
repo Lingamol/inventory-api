@@ -1,4 +1,5 @@
 import { employees } from '../db/schema.ts';
+import { validationError } from '../errors.ts';
 
 /** An employee as responses show them, without the password hash. */
 export type Employee = Pick<
@@ -12,3 +13,15 @@ export const employeeColumns = {
   role: employees.role,
   active: employees.active,
 };
+
+/** Returns a role, or throws when the value is not one. */
+export function parseRole(value: unknown): Employee['role'] {
+  const roles = employees.role.enumValues;
+  const role = roles.find((name) => name === value);
+  if (role === undefined) {
+    throw validationError(
+      `"role" must be one of: ${roles.map((name) => `"${name}"`).join(', ')}`,
+    );
+  }
+  return role;
+}

@@ -19,6 +19,10 @@ export class ApiError extends Error {
   }
 }
 
+export function validationError(message: string): ApiError {
+  return new ApiError(400, 'VALIDATION_ERROR', message);
+}
+
 export const notFoundHandler: RequestHandler = (_req, res) => {
   res
     .status(404)

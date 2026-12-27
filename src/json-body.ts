@@ -1,5 +1,5 @@
 import express, { type RequestHandler } from 'express';
-import { ApiError } from './errors.ts';
+import { ApiError, validationError } from './errors.ts';
 
 const parseJson = express.json();
 
@@ -10,6 +10,24 @@ export const jsonBody: RequestHandler = (req, res, next) => {
   });
 };
 
+/** Returns the fields of a JSON object that has no other fields than `names`. */
+export function parseFields<Name extends string>(
+  body: unknown,
+  names: readonly Name[],
+): Partial<Record<Name, unknown>> {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw validationError('Request body must be a JSON object');
+  }
+  const allowed: readonly string[] = names;
+  if (Object.keys(body).some((name) => !allowed.includes(name))) {
+    const list = new Intl.ListFormat('en').format(
+      names.map((name) => `"${name}"`),
+    );
+    throw validationError(`Only ${list} are allowed`);
+  }
+  return body as Partial<Record<Name, unknown>>;
+}
+
 function toClientError(error: unknown): unknown {
   const status = (error as { status?: unknown }).status;
   if (status === 413) {
@@ -17,11 +35,7 @@ function toClientError(error: unknown): unknown {
   }
   // Includes 415, for an unsupported charset or compression.
   if (typeof status === 'number' && status >= 400 && status < 500) {
-    return new ApiError(
-      400,
-      'VALIDATION_ERROR',
-      'Request body must be valid JSON',
-    );
+    return validationError('Request body must be valid JSON');
   }
   return error;
 }

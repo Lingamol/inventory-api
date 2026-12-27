@@ -3,6 +3,7 @@ import { createAuthRouter } from './auth/auth.router.ts';
 import { requireSession } from './auth/require-session.ts';
 import type { Config } from './config.ts';
 import type { Database } from './db/database.ts';
+import { createEmployeesRouter } from './employees/employees.router.ts';
 import { errorHandler, notFoundHandler } from './errors.ts';
 import { createHealthRouter } from './health/health.router.ts';
 import { jsonBody } from './json-body.ts';
@@ -18,6 +19,7 @@ export function createApp(db: Database, options: AppOptions): Express {
   app.use('/health', createHealthRouter(db));
   app.use(jsonBody);
   app.use('/auth', createAuthRouter(db, options));
+  app.use('/employees', createEmployeesRouter(db));
 
   app.use(notFoundHandler);
   app.use(errorHandler);

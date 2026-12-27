@@ -1,3 +1,5 @@
+import { validationError } from '../errors.ts';
+
 const MIN_LENGTH = 3;
 export const MAX_USERNAME_LENGTH = 32;
 
@@ -14,7 +16,7 @@ export function parseUsername(input: string): string {
     username.length < MIN_LENGTH ||
     username.length > MAX_USERNAME_LENGTH
   ) {
-    throw new Error(
+    throw validationError(
       `Username must be ${MIN_LENGTH} to ${MAX_USERNAME_LENGTH} characters from a-z, 0-9, ".", "_" and "-"`,
     );
   }
