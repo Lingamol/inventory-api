@@ -18,6 +18,9 @@ export function createApp(db: Database, options: AppOptions): Express {
 
   app.use('/health', createHealthRouter(db));
   app.use(jsonBody);
+  // Checked again, because the employee may have been deactivated or demoted while
+  // the body was being received.
+  app.use(requireSession(db));
   app.use('/auth', createAuthRouter(db, options));
   app.use('/employees', createEmployeesRouter(db));
 

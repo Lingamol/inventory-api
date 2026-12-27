@@ -2,7 +2,7 @@
 
 Inventory API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is at an early stage: employees can log in and out and admins can add employees, but there are no inventory endpoints yet.
+The project is at an early stage: employees can log in and out and admins can manage employees, but there are no inventory endpoints yet.
 
 ## Requirements
 
@@ -65,7 +65,7 @@ Every request needs a session, except `GET /health` and `POST /auth/login`. This
 
 Every employee has one role, `admin` or `storekeeper`. An endpoint is open to both roles unless it is marked as admins only. There, a storekeeper gets `403` with the code `FORBIDDEN`.
 
-A session starts at login and ends at logout, or seven days after login. It also stops working when the employee is deactivated. Using it does not extend it. The client keeps it in the `session` cookie.
+A session starts at login and ends at logout, or seven days after login. It also ends when the employee is deactivated. Using it does not extend it. The client keeps it in the `session` cookie.
 
 ### `GET /health`
 
@@ -123,6 +123,22 @@ Admins only.
 
 - `200` with an array of all employees, including deactivated ones, ordered by username. Each has the same format as above.
 
+### `PATCH /employees/:id`
+
+Admins only. Changes the employee's role, deactivates them or activates them again. Send `role`, `active` or both.
+
+```json
+{ "role": "admin", "active": false }
+```
+
+- `200` with the changed employee, in the same format as above
+- `404` with the code `EMPLOYEE_NOT_FOUND` when no employee has this id
+- `409` with the code `LAST_ADMIN` when the change would leave no active admin. Nothing is changed.
+
+A new role applies from the employee's next request, without a new login. Deactivation ends all of the employee's sessions immediately, and they can no longer log in. They stay in the list and their username stays taken. After activation they log in with the same password; their old sessions stay ended.
+
+Admins can also change themselves, as long as another active admin remains.
+
 ### Errors
 
 Other errors use one JSON format:
@@ -133,12 +149,14 @@ Other errors use one JSON format:
 
 | Status | Code                  | When                                                          |
 | ------ | --------------------- | ------------------------------------------------------------- |
-| `400`  | `VALIDATION_ERROR`    | Malformed JSON, or a missing, unknown or invalid field        |
+| `400`  | `VALIDATION_ERROR`    | Malformed JSON, or a missing, unknown or invalid field or id  |
 | `401`  | `UNAUTHENTICATED`     | No valid session                                              |
 | `401`  | `INVALID_CREDENTIALS` | Login failed                                                  |
 | `403`  | `FORBIDDEN`           | A storekeeper calls an endpoint for admins only               |
 | `404`  | `NOT_FOUND`           | Unknown route, with a valid session                           |
+| `404`  | `EMPLOYEE_NOT_FOUND`  | No employee with this id                                      |
 | `409`  | `USERNAME_TAKEN`      | The username of a new employee exists already                 |
+| `409`  | `LAST_ADMIN`          | The change would leave no active admin                        |
 | `413`  | `PAYLOAD_TOO_LARGE`   | The request body is too large                                 |
 | `429`  | `TOO_MANY_ATTEMPTS`   | Too many failed logins for this username                      |
 | `500`  | `INTERNAL_ERROR`      | Unexpected error                                              |
@@ -149,6 +167,6 @@ Other errors use one JSON format:
 - `src/app.ts`: builds the Express app from a database connection and settings
 - `src/auth/`: login, the login attempt limit, logout, sessions, the check that protects every route and the check for admins
 - `src/health/`: one folder per feature, with its tests
-- `src/employees/`: creating and listing employees, username and password rules, and the admin creation command
+- `src/employees/`: creating, listing and changing employees, username and password rules, and the admin creation command
 - `src/db/`: database connection and Drizzle schema
 - `docs/adr/`: architecture decisions

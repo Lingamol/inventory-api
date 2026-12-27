@@ -6,6 +6,7 @@ import { validationError } from '../errors.ts';
 import { parseFields } from '../json-body.ts';
 import { type CreateEmployeeInput, createEmployee } from './create-employee.ts';
 import { employeeColumns, parseRole } from './employee.ts';
+import { type EmployeeChanges, updateEmployee } from './update-employee.ts';
 
 export function createEmployeesRouter(db: Database): Router {
   const router = Router();
@@ -28,6 +29,11 @@ export function createEmployeesRouter(db: Database): Router {
     res.status(201).json(employee);
   });
 
+  router.patch('/:id', (req, res) => {
+    const id = parseId(req.params.id);
+    res.json(updateEmployee(db, id, parseChanges(req.body)));
+  });
+
   return router;
 }
 
@@ -44,9 +50,35 @@ function parseNewEmployee(body: unknown): CreateEmployeeInput {
   };
 }
 
+function parseId(value: string): number {
+  const id = Number(value);
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(id)) {
+    throw validationError('Employee id must be a positive integer');
+  }
+  return id;
+}
+
+function parseChanges(body: unknown): EmployeeChanges {
+  const { role, active } = parseFields(body, ['role', 'active']);
+  if (role === undefined && active === undefined) {
+    throw validationError('"role" or "active" is required');
+  }
+  return {
+    ...(role !== undefined && { role: parseRole(role) }),
+    ...(active !== undefined && { active: parseBoolean('active', active) }),
+  };
+}
+
 function parseString(field: string, value: unknown): string {
   if (typeof value !== 'string') {
     throw validationError(`"${field}" must be a string`);
+  }
+  return value;
+}
+
+function parseBoolean(field: string, value: unknown): boolean {
+  if (typeof value !== 'boolean') {
+    throw validationError(`"${field}" must be true or false`);
   }
   return value;
 }

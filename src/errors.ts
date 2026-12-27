@@ -29,7 +29,10 @@ export const notFoundHandler: RequestHandler = (_req, res) => {
     .json({ error: { code: 'NOT_FOUND', message: 'Route not found' } });
 };
 
-export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
+export const errorHandler: ErrorRequestHandler = (cause, _req, res, next) => {
+  const error = isMalformedPath(cause)
+    ? validationError('Malformed URL path')
+    : cause;
   if (error instanceof ApiError && !res.headersSent) {
     res
       .status(error.status)
@@ -46,3 +49,10 @@ export const errorHandler: ErrorRequestHandler = (error, _req, res, next) => {
     error: { code: 'INTERNAL_ERROR', message: 'Internal server error' },
   });
 };
+
+/** Express throws this when it cannot decode a path parameter, such as "%zz". */
+function isMalformedPath(error: unknown): boolean {
+  return (
+    error instanceof URIError && (error as { status?: unknown }).status === 400
+  );
+}

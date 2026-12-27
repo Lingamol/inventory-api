@@ -57,6 +57,14 @@ export function deleteSession(db: Database, tokenHash: string): void {
   db.delete(sessions).where(eq(sessions.tokenHash, tokenHash)).run();
 }
 
+/** Ends the sessions of an employee on all clients. */
+export function deleteEmployeeSessions(
+  db: Pick<Database, 'delete'>,
+  employeeId: number,
+): void {
+  db.delete(sessions).where(eq(sessions.employeeId, employeeId)).run();
+}
+
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
