@@ -7,17 +7,17 @@ import { validationError } from '../errors.ts';
 import { parseFields, parseString } from '../json-body.ts';
 import { changePassword, type PasswordChange } from './change-password.ts';
 import { type Credentials, logIn } from './log-in.ts';
-import { LoginAttempts } from './login-attempts.ts';
+import type { LoginAttempts } from './login-attempts.ts';
 import { currentSession } from './require-session.ts';
 import { clearSessionCookie, setSessionCookie } from './session-cookie.ts';
 import { deleteSession } from './sessions.ts';
 
 export function createAuthRouter(
   db: Database,
+  loginAttempts: LoginAttempts,
   { cookieSecure }: Pick<Config, 'cookieSecure'>,
 ): Router {
   const router = Router();
-  const loginAttempts = new LoginAttempts();
 
   router.post('/login', async (req, res) => {
     const { employee, token } = await logIn(

@@ -3,7 +3,11 @@ import { deleteEmployeeSessions } from '../auth/sessions.ts';
 import type { Database } from '../db/database.ts';
 import { employees } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
-import { type Employee, employeeColumns } from './employee.ts';
+import {
+  type Employee,
+  employeeColumns,
+  employeeNotFound,
+} from './employee.ts';
 
 export type EmployeeChanges = Partial<Pick<Employee, 'role' | 'active'>>;
 
@@ -25,7 +29,7 @@ export function updateEmployee(
       .get();
     // The types miss that an unknown id returns no row.
     if (employee === undefined) {
-      throw new ApiError(404, 'EMPLOYEE_NOT_FOUND', 'Employee not found');
+      throw employeeNotFound();
     }
     if (!employee.active) {
       deleteEmployeeSessions(tx, id);
