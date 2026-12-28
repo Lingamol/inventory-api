@@ -5,7 +5,7 @@ import { currentSession } from '../auth/require-session.ts';
 import type { Database } from '../db/database.ts';
 import { employees } from '../db/schema.ts';
 import { validationError } from '../errors.ts';
-import { parseFields, parseString } from '../json-body.ts';
+import { parseBoolean, parseFields, parseString } from '../json-body.ts';
 import { parseId } from '../path-id.ts';
 import { type CreateEmployeeInput, createEmployee } from './create-employee.ts';
 import { employeeColumns, parseRole } from './employee.ts';
@@ -87,11 +87,4 @@ function parseChanges(body: unknown): EmployeeChanges {
 function parsePassword(body: unknown): string {
   const { password } = parseFields(body, ['password']);
   return parseString('password', password);
-}
-
-function parseBoolean(field: string, value: unknown): boolean {
-  if (typeof value !== 'boolean') {
-    throw validationError(`"${field}" must be true or false`);
-  }
-  return value;
 }

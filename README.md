@@ -2,7 +2,7 @@
 
 Inventory API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create products, record and cancel receipts and issues, and see the stock.
+The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create and change products, record and cancel receipts and issues, and see the stock.
 
 ## Requirements
 
@@ -211,6 +211,29 @@ Unless the response is `201`, nothing is created.
 
 - `200` with an array of all products, including deactivated ones. Each has the same format as above. They are in English alphabetical order by name without regard to letter case, then ordered by id.
 
+### `PATCH /products/:id`
+
+Corrects a product, deactivates it or activates it again. Send one or more of `sku`, `name`, `unit` and `active`.
+
+```json
+{ "name": "Green tea, 100 g", "active": false }
+```
+
+The SKU, the name and the unit follow the same rules as for a [new product](#post-products).
+
+- `200` with the changed product, in the same format as above
+- `400` with the code `VALIDATION_ERROR` when the id is invalid, there is no field, or a field is unknown or breaks the rules
+- `404` with the code `PRODUCT_NOT_FOUND` when no product has this id
+- `409` with the code `SKU_TAKEN` when another product has the SKU in any letter case, even if that product is deactivated
+- `409` with the code `UNIT_LOCKED` when the unit would change on a product that has movements. Movements of cancelled documents count as well. Sending the current unit is accepted.
+- `409` with the code `PRODUCT_HAS_STOCK` when a product with stock would be deactivated
+
+Unless the response is `200`, nothing is changed, even if only one of several fields is refused.
+
+The name and the SKU can change at any time, also on a deactivated product. Existing documents then show the new ones.
+
+A deactivated product stays in the list and its SKU stays taken. New receipts and issues with it are refused, and so is the cancellation of a document that contains it, until it is activated again.
+
 ### `GET /products/:id/movements`
 
 Shows the history of a product: its movements, newest first. Movements of cancelled documents are included.
@@ -307,6 +330,7 @@ Spaces at both ends of the document number and the note are removed before the c
 - `200` with the existing document when the same employee has already sent the same data with this key. Nothing is recorded again.
 - `400` with the code `VALIDATION_ERROR` when the key is missing or is not a UUID, a field is missing, unknown or breaks the rules, or the product's unit does not allow the quantity
 - `404` with the code `PRODUCT_NOT_FOUND` when a product in a line does not exist
+- `409` with the code `PRODUCT_DEACTIVATED` when a product in a line is deactivated. The message names the SKUs of all such products.
 - `409` with the code `IDEMPOTENCY_KEY_REUSED` when the key belongs to a document with other data or from another employee
 - `409` with the code `DUPLICATE_DOCUMENT` when the same paper has been recorded already and the duplicate is not confirmed. The message names the id of the existing document.
 
@@ -358,6 +382,7 @@ Cancels a receipt or an issue that was recorded by mistake. Any employee can can
 - `400` with the code `VALIDATION_ERROR` when the id is invalid
 - `404` with the code `DOCUMENT_NOT_FOUND` when no document has this id
 - `409` with the code `DOCUMENT_ALREADY_CANCELLED` when the document has been cancelled before. The first employee and time stay.
+- `409` with the code `PRODUCT_DEACTIVATED` when the document contains a deactivated product. The message names the SKUs of all such products. Activate them first.
 - `409` with the code `INSUFFICIENT_STOCK` when the cancellation would make the stock of any product negative, for example because products of a receipt have already been issued. The message names the SKUs of these products.
 
 Unless the response is `200`, nothing is changed.
@@ -384,7 +409,10 @@ Other errors use one JSON format:
 | `404`  | `DOCUMENT_NOT_FOUND`         | No document with this id                                              |
 | `409`  | `USERNAME_TAKEN`             | The username of a new employee exists already                         |
 | `409`  | `LAST_ADMIN`                 | The change would leave no active admin                                |
-| `409`  | `SKU_TAKEN`                  | The SKU of a new product exists already                               |
+| `409`  | `SKU_TAKEN`                  | Another product has the SKU already                                   |
+| `409`  | `UNIT_LOCKED`                | The unit would change on a product that has movements                 |
+| `409`  | `PRODUCT_HAS_STOCK`          | A product with stock would be deactivated                             |
+| `409`  | `PRODUCT_DEACTIVATED`        | A new document or a cancellation involves a deactivated product       |
 | `409`  | `IDEMPOTENCY_KEY_REUSED`     | The key belongs to a document with other data or another employee     |
 | `409`  | `DUPLICATE_DOCUMENT`         | The same paper is recorded already and the duplicate is unconfirmed   |
 | `409`  | `INSUFFICIENT_STOCK`         | An issue or a cancellation would make the stock of a product negative |
@@ -400,7 +428,7 @@ Other errors use one JSON format:
 - `src/auth/`: login, the login attempt limit, logout, changing one's own password, sessions, the check that protects every route and the check for admins
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: creating, listing and changing employees, resetting their passwords, username and password rules, and the admin creation command
-- `src/products/`: creating and listing products, their stock and history, and the rules for SKUs, names, units and quantities
+- `src/products/`: creating, listing and changing products, their stock and history, and the rules for SKUs, names, units and quantities
 - `src/documents/`: recording receipts and issues, reading and cancelling documents, the rules for their fields, and the protection from repeated requests and duplicate papers
 - `src/db/`: database connection and Drizzle schema
 - `docs/adr/`: architecture decisions

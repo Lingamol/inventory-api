@@ -29,6 +29,22 @@ export function productNotFound(...ids: number[]): ApiError {
   );
 }
 
+export function skuTaken(sku: string): ApiError {
+  return new ApiError(409, 'SKU_TAKEN', `SKU "${sku}" is taken`);
+}
+
+/** Throws when any of the products is deactivated. */
+export function requireActive(used: Pick<Product, 'sku' | 'active'>[]): void {
+  const deactivated = used.filter(({ active }) => !active);
+  if (deactivated.length > 0) {
+    throw new ApiError(
+      409,
+      'PRODUCT_DEACTIVATED',
+      `Deactivated products: ${deactivated.map(({ sku }) => `"${sku}"`).join(', ')}`,
+    );
+  }
+}
+
 /** Converts an SKU to its stored form, or throws when it is invalid. */
 export function parseSku(input: string): string {
   return parseCode('SKU', input, MAX_SKU_LENGTH);

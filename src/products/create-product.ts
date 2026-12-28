@@ -1,11 +1,11 @@
 import type { Database } from '../db/database.ts';
 import { products } from '../db/schema.ts';
-import { ApiError } from '../errors.ts';
 import {
   type Product,
   parseProductName,
   parseSku,
   productColumns,
+  skuTaken,
 } from './product.ts';
 
 export type CreateProductInput = Pick<Product, 'sku' | 'name' | 'unit'>;
@@ -26,7 +26,7 @@ export function createProduct(
     .get();
   // The types miss that a conflict returns no row.
   if (product === undefined) {
-    throw new ApiError(409, 'SKU_TAKEN', `SKU "${sku}" is taken`);
+    throw skuTaken(sku);
   }
   return { ...product, stock: 0 };
 }

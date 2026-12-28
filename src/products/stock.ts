@@ -7,14 +7,25 @@ const stockSum = sql<number>`sum(case ${documents.kind} when 'receipt' then ${mo
 
 /**
  * Returns the stock of each product by id, in thousandths of its unit. A product
- * whose movements are all cancelled, or that has none, is missing.
+ * whose movements are all cancelled, or that has none, is missing. `productId`
+ * limits the result to one product.
  */
-export function readStock(db: Pick<Database, 'select'>): Map<number, number> {
+export function readStock(
+  db: Pick<Database, 'select'>,
+  productId?: number,
+): Map<number, number> {
   const rows = db
     .select({ productId: movements.productId, stock: stockSum })
     .from(movements)
     .innerJoin(documents, eq(documents.id, movements.documentId))
-    .where(isNull(documents.cancelledAt))
+    .where(
+      and(
+        isNull(documents.cancelledAt),
+        productId === undefined
+          ? undefined
+          : eq(movements.productId, productId),
+      ),
+    )
     .groupBy(movements.productId)
     .all();
   return new Map(rows.map(({ productId, stock }) => [productId, stock]));

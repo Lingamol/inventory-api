@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import type { Database } from '../db/database.ts';
-import { documents } from '../db/schema.ts';
+import { documents, movements, products } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
+import { requireActive } from '../products/product.ts';
 import { requireStockNotNegative } from '../products/stock.ts';
 import { type Document, getDocument } from './document.ts';
 
@@ -22,6 +23,14 @@ export function cancelDocument(
         `The document with id ${id} is already cancelled`,
       );
     }
+    requireActive(
+      tx
+        .select({ sku: products.sku, active: products.active })
+        .from(movements)
+        .innerJoin(products, eq(products.id, movements.productId))
+        .where(eq(movements.documentId, id))
+        .all(),
+    );
 
     tx.update(documents)
       .set({ cancelledBy, cancelledAt: new Date() })
