@@ -49,6 +49,7 @@ function parseNewReceipt(
     'documentDate',
     'note',
     'lines',
+    'confirmDuplicate',
   ]);
   const reason = parseReason(RECEIPT_REASONS, fields.reason);
   return {
@@ -65,7 +66,15 @@ function parseNewReceipt(
       reason,
     ),
     lines: parseLines(fields.lines),
+    confirmDuplicate: parseConfirmDuplicate(fields.confirmDuplicate),
   };
+}
+
+function parseConfirmDuplicate(value: unknown): boolean {
+  if (value !== undefined && typeof value !== 'boolean') {
+    throw validationError('"confirmDuplicate" must be a boolean');
+  }
+  return value === true;
 }
 
 function parseIdempotencyKey(value: string | undefined): string {

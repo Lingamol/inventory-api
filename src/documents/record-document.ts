@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '../db/database.ts';
 import { documents, movements, products } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
@@ -16,7 +16,11 @@ export type NewDocument = Pick<
   | 'note'
   | 'idempotencyKey'
   | 'recordedBy'
-> & { lines: NewLine[] };
+> & {
+  lines: NewLine[];
+  /** Records the document even when another one has the same paper. */
+  confirmDuplicate: boolean;
+};
 
 /** The quantity is in thousandths of the product's unit. */
 export type NewLine = Pick<
@@ -38,7 +42,7 @@ export function recordDocument(
   db: Database,
   input: NewDocument,
 ): RecordedDocument {
-  const { lines, ...header } = input;
+  const { lines, confirmDuplicate, ...header } = input;
   return db.transaction((tx) => {
     const existing = findByKey(tx, input.idempotencyKey);
     if (existing !== undefined) {
@@ -53,6 +57,9 @@ export function recordDocument(
     }
 
     requireValidLines(tx, lines);
+    if (!confirmDuplicate) {
+      requireNewPaper(tx, input);
+    }
 
     const { id } = tx
       .insert(documents)
@@ -123,5 +130,36 @@ function requireValidLines(
     if (product !== undefined) {
       requireAllowedByUnit(product, quantity);
     }
+  }
+}
+
+/** Throws when a document that is not cancelled already records the same paper. */
+function requireNewPaper(
+  db: Pick<Database, 'select'>,
+  { kind, reason, documentNumber, documentDate }: NewDocument,
+): void {
+  if (documentNumber === null || documentDate === null) {
+    return;
+  }
+  const existing = db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.documentNumber, documentNumber),
+        eq(documents.documentDate, documentDate),
+        eq(documents.kind, kind),
+        eq(documents.reason, reason),
+        isNull(documents.cancelledAt),
+      ),
+    )
+    .orderBy(asc(documents.id))
+    .get();
+  if (existing !== undefined) {
+    throw new ApiError(
+      409,
+      'DUPLICATE_DOCUMENT',
+      `The document with id ${existing.id} has the same reason, document number and document date`,
+    );
   }
 }

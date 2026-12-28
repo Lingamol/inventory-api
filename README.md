@@ -237,6 +237,7 @@ Idempotency-Key: 3f2b8c1e-7d4a-4e9b-a1c5-6d8e9f0a1b2c
 - The note has up to 500 characters, and its letters must be from the Latin script, as in a product name. It is optional, except with the reason `other`.
 - There are 1 to 200 lines, each with another product.
 - A quantity is greater than 0 and at most 1,000,000. It is a whole number for `pcs` and has up to three decimal places for other units. Other quantities are refused, not rounded.
+- `confirmDuplicate` is optional, `true` or `false`. See [Duplicate papers](#duplicate-papers).
 
 Spaces at both ends of the document number and the note are removed before the checks.
 
@@ -268,10 +269,17 @@ Spaces at both ends of the document number and the note are removed before the c
 - `400` with the code `VALIDATION_ERROR` when the key is missing or is not a UUID, a field is missing, unknown or breaks the rules, or the product's unit does not allow the quantity
 - `404` with the code `PRODUCT_NOT_FOUND` when a product in a line does not exist
 - `409` with the code `IDEMPOTENCY_KEY_REUSED` when the key belongs to a document with other data or from another employee
+- `409` with the code `DUPLICATE_DOCUMENT` when the same paper has been recorded already and the duplicate is not confirmed. The message names the id of the existing document.
 
 Unless the response is `201`, nothing is recorded.
 
 Make a new key for each new receipt, and keep the key when you send a request again, for example after a lost connection. The letter case of the key does not matter. A failed request does not use up its key.
+
+#### Duplicate papers
+
+A new receipt is refused when a receipt that is not cancelled has the same reason, document number and document date, even if the key is new and another employee recorded it. The letter case of the document number does not matter, and the lines and the note are not compared.
+
+If it only looks like a duplicate, for example because two suppliers use the same number on the same date, send the request again with `"confirmDuplicate": true`. The key may stay the same. The confirmation skips only this check, and it is not part of the data compared for a repeated request.
 
 ### `GET /documents/:id`
 
@@ -301,6 +309,7 @@ Other errors use one JSON format:
 | `409`  | `LAST_ADMIN`             | The change would leave no active admin                               |
 | `409`  | `SKU_TAKEN`              | The SKU of a new product exists already                              |
 | `409`  | `IDEMPOTENCY_KEY_REUSED` | The key belongs to a document with other data or another employee    |
+| `409`  | `DUPLICATE_DOCUMENT`     | The same paper is recorded already and the duplicate is unconfirmed  |
 | `413`  | `PAYLOAD_TOO_LARGE`      | The request body is too large                                        |
 | `429`  | `TOO_MANY_ATTEMPTS`      | Too many failed logins or wrong current passwords                    |
 | `500`  | `INTERNAL_ERROR`         | Unexpected error                                                     |
@@ -313,6 +322,6 @@ Other errors use one JSON format:
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: creating, listing and changing employees, resetting their passwords, username and password rules, and the admin creation command
 - `src/products/`: creating and listing products, their stock, and the rules for SKUs, names, units and quantities
-- `src/documents/`: recording receipts and reading documents, the rules for their fields, and the protection from repeated requests
+- `src/documents/`: recording receipts and reading documents, the rules for their fields, and the protection from repeated requests and duplicate papers
 - `src/db/`: database connection and Drizzle schema
 - `docs/adr/`: architecture decisions

@@ -56,7 +56,11 @@ describe('quantities and products of a receipt', () => {
 
   test('receipts of 0.1 and 0.2 give exactly 0.3', async () => {
     await post({ productId: flour, quantity: 0.1 });
-    await post({ productId: flour, quantity: 0.2 });
+    await postReceipt(agent, {
+      ...RECEIPT,
+      documentNumber: 'INV-2',
+      lines: [{ productId: flour, quantity: 0.2 }],
+    });
 
     expect(await readStock(agent)).toEqual({ FLOUR: 0.3, TEA: 0 });
   });
