@@ -2,7 +2,7 @@
 
 Inventory API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create and change products, record and cancel receipts and issues, and see the stock.
+The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create and change products, record and cancel receipts and issues, and see the stock and the history of each product.
 
 ## Requirements
 
