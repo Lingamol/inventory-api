@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 (Refuse duplicate papers)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /issues` returns `201` with the document, and `GET /products` shows the reduced stock
 - [ ] The reason is required and comes from the list for issues. A reason that exists only for receipts is refused, and the other way round. With `other`, a note is required.
