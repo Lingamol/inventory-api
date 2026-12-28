@@ -1,6 +1,6 @@
 import { products } from '../db/schema.ts';
 import { ApiError, validationError } from '../errors.ts';
-import { hasNonLatinLetter, parseCode } from '../text.ts';
+import { parseCode, requireLatinText } from '../text.ts';
 
 const MAX_SKU_LENGTH = 32;
 const MAX_NAME_LENGTH = 200;
@@ -58,9 +58,7 @@ export function parseProductName(input: string): string {
       `Product name must be 1 to ${MAX_NAME_LENGTH} characters long`,
     );
   }
-  if (hasNonLatinLetter(name)) {
-    throw validationError('Letters in a product name must be Latin');
-  }
+  requireLatinText('a product name', name);
   return name;
 }
 

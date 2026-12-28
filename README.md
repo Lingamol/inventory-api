@@ -189,7 +189,7 @@ Creates an active product.
 ```
 
 - The SKU has 1 to 32 characters from `A-Z`, `0-9`, `.`, `_`, `-` and `/`. Small letters are converted to upper case.
-- The name has 1 to 200 characters. Its letters must be from the Latin script, accented ones included. Digits, punctuation and symbols are allowed. Several products may have the same name.
+- The name has 1 to 200 characters. Its letters must be from the Latin script, accented ones included. Digits, punctuation and symbols are allowed. An unpaired surrogate, such as `\ud800` alone, is refused. Several products may have the same name.
 - The unit is `pcs`, `kg`, `g`, `l`, `ml` or `m`.
 
 Spaces at both ends of the SKU and the name are removed before the checks.

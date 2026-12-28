@@ -1,5 +1,5 @@
 import { validationError } from '../errors.ts';
-import { hasNonLatinLetter, parseCode } from '../text.ts';
+import { parseCode, requireLatinText } from '../text.ts';
 
 const MAX_DOCUMENT_NUMBER_LENGTH = 64;
 const MAX_NOTE_LENGTH = 500;
@@ -65,9 +65,7 @@ export function parseNote(input: string, reason: string): string | null {
       `Note must be at most ${MAX_NOTE_LENGTH} characters long`,
     );
   }
-  if (hasNonLatinLetter(note)) {
-    throw validationError('Letters in a note must be Latin');
-  }
+  requireLatinText('a note', note);
   return note === '' ? null : note;
 }
 

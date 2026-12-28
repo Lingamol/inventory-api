@@ -16,11 +16,20 @@ export function parseCode(
 }
 
 /**
- * Tells whether a text has a letter of another script. Letters and accents that
- * scripts share, such as the micro sign and combining accents, do not count.
+ * Throws when a text cannot be stored unchanged or has a letter of another script.
+ * Letters and accents that scripts share, such as the micro sign and combining
+ * accents, are allowed. `subject` names the text in the error message.
  */
-export function hasNonLatinLetter(text: string): boolean {
-  return /(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])[\p{L}\p{M}]/u.test(
-    text,
-  );
+export function requireLatinText(subject: string, text: string): void {
+  // UTF-8 has no form for an unpaired surrogate, so SQLite would replace it.
+  if (!text.isWellFormed()) {
+    throw validationError(`Characters in ${subject} must be valid Unicode`);
+  }
+  if (
+    /(?![\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}])[\p{L}\p{M}]/u.test(
+      text,
+    )
+  ) {
+    throw validationError(`Letters in ${subject} must be Latin`);
+  }
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { products } from '../db/schema.ts';
 import {
@@ -170,6 +171,23 @@ describe('input of POST /receipts', () => {
     expect(response.body).toEqual({
       error: { code: 'VALIDATION_ERROR', message: expect.any(String) },
     });
+    expect(await readStock(agent)).toEqual({ TEA: 0 });
+  });
+
+  test('refuses a note with an unpaired surrogate', async () => {
+    // Raw JSON, because the escape has no valid UTF-8 form.
+    const fields = JSON.stringify({
+      ...RECEIPT,
+      lines: [{ productId: tea, quantity: 1 }],
+    });
+    const response = await agent
+      .post('/receipts')
+      .set('Idempotency-Key', randomUUID())
+      .type('json')
+      .send(fields.replace('{', '{"note":"a\\ud800b",'));
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
     expect(await readStock(agent)).toEqual({ TEA: 0 });
   });
 

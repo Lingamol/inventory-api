@@ -162,6 +162,19 @@ describe('/products', () => {
       expect((await list()).body).toEqual([]);
     });
 
+    test('rejects a name with an unpaired surrogate', async () => {
+      // Raw JSON, because the escape has no valid UTF-8 form.
+      const response = await request(api.app)
+        .post('/products')
+        .set('Cookie', storekeeperCookie)
+        .type('json')
+        .send('{"sku":"TEA-1","name":"a\\ud800b","unit":"pcs"}');
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      expect((await list()).body).toEqual([]);
+    });
+
     test('rejects a request without a body', async () => {
       const response = await request(api.app)
         .post('/products')
