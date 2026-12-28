@@ -4,6 +4,7 @@ import { documents, movements, products } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
 import { productNotFound } from '../products/product.ts';
 import { fromThousandths, requireAllowedByUnit } from '../products/quantity.ts';
+import { requireStockNotNegative } from '../products/stock.ts';
 import { type Document, getDocument } from './document.ts';
 
 /** A document to record, with every value in its stored form. */
@@ -69,6 +70,9 @@ export function recordDocument(
     tx.insert(movements)
       .values(lines.map((line) => ({ ...line, documentId: id })))
       .run();
+    if (input.kind === 'issue') {
+      requireStockNotNegative(tx, id);
+    }
     return { document: getDocument(tx, id), created: true };
   });
 }

@@ -4,13 +4,25 @@ import { hasNonLatinLetter, parseCode } from '../text.ts';
 const MAX_DOCUMENT_NUMBER_LENGTH = 64;
 const MAX_NOTE_LENGTH = 500;
 
-export const RECEIPT_REASONS = [
-  'supplier_delivery',
-  'customer_return',
-  'stocktake_surplus',
-  'opening_stock',
-  'other',
-] as const;
+/** The reasons that each kind of document can have. */
+export const REASONS = {
+  receipt: [
+    'supplier_delivery',
+    'customer_return',
+    'stocktake_surplus',
+    'opening_stock',
+    'other',
+  ],
+  issue: [
+    'sale',
+    'damage',
+    'expiry',
+    'loss',
+    'supplier_return',
+    'internal_use',
+    'other',
+  ],
+} as const;
 
 /** Returns a reason, or throws when the value is not one of `reasons`. */
 export function parseReason<Reason extends string>(

@@ -30,6 +30,32 @@ export function postReceipt(
   return agent.post('/receipts').set('Idempotency-Key', key).send(body);
 }
 
+/** Sends an issue, with a new idempotency key unless one is given. */
+export function postIssue(
+  agent: Agent,
+  body: object,
+  key: string = randomUUID(),
+) {
+  return agent.post('/issues').set('Idempotency-Key', key).send(body);
+}
+
+/** Records a receipt that brings one product into the inventory. */
+export async function addStock(
+  agent: Agent,
+  productId: number,
+  quantity: number,
+): Promise<void> {
+  const response = await postReceipt(agent, {
+    reason: 'opening_stock',
+    documentNumber: `STOCK-${productId}`,
+    documentDate: '2026-01-01',
+    lines: [{ productId, quantity }],
+  });
+  if (response.status !== 201) {
+    throw new Error(`Stock was not added: ${response.text}`);
+  }
+}
+
 /** Returns the stock of every product by SKU. */
 export async function readStock(agent: Agent): Promise<Record<string, number>> {
   const { body } = await agent.get('/products');

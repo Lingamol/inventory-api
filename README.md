@@ -2,7 +2,7 @@
 
 Inventory API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create products, record receipts and see the stock. Issues are not available yet.
+The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create products, record receipts and issues, and see the stock.
 
 ## Requirements
 
@@ -273,13 +273,37 @@ Spaces at both ends of the document number and the note are removed before the c
 
 Unless the response is `201`, nothing is recorded.
 
-Make a new key for each new receipt, and keep the key when you send a request again, for example after a lost connection. The letter case of the key does not matter. A failed request does not use up its key.
+Make a new key for each new document, and keep the key when you send a request again, for example after a lost connection. The letter case of the key does not matter. A failed request does not use up its key.
 
 #### Duplicate papers
 
-A new receipt is refused when a receipt that is not cancelled has the same reason, document number and document date, even if the key is new and another employee recorded it. The letter case of the document number does not matter, and the lines and the note are not compared.
+A new receipt is refused when a receipt that is not cancelled has the same reason, document number and document date. A new issue with a document number is compared with issues in the same way. This applies even if the key is new and another employee recorded it. The letter case of the document number does not matter, and the lines and the note are not compared.
 
 If it only looks like a duplicate, for example because two suppliers use the same number on the same date, send the request again with `"confirmDuplicate": true`. The key may stay the same. The confirmation skips only this check, and it is not part of the data compared for a repeated request.
+
+### `POST /issues`
+
+Records products that leave the inventory and subtracts them from the stock. An issue is a document like a receipt, and it is saved whole or not at all. The request needs an `Idempotency-Key` header, which works as for [receipts](#post-receipts). A key belongs to one document, across receipts and issues.
+
+```json
+{
+  "reason": "damage",
+  "note": "Broken in the shop",
+  "lines": [{ "productId": 1, "quantity": 2 }]
+}
+```
+
+- The reason is `sale`, `damage`, `expiry`, `loss`, `supplier_return`, `internal_use` or `other`.
+- `documentNumber` and `documentDate` are optional, but one cannot be sent without the other. An issue without them is never refused as a [duplicate paper](#duplicate-papers), so only its key protects it from being recorded twice.
+- The other fields, and the rules for all fields, are the same as for receipts.
+
+The response is:
+
+- `201` with the new document, in the same format as for a receipt. Its `kind` is `issue`, and `documentNumber` and `documentDate` are `null` when they were not sent. Quantities are positive.
+- `200`, `400`, `404` or `409` in the same cases as for a receipt. A repeated request gets `200` even when the first one used up the stock.
+- `409` with the code `INSUFFICIENT_STOCK` when the issue takes more than the stock. The message names the SKUs of all products that do not have enough.
+
+Unless the response is `201`, nothing is recorded.
 
 ### `GET /documents/:id`
 
@@ -310,6 +334,7 @@ Other errors use one JSON format:
 | `409`  | `SKU_TAKEN`              | The SKU of a new product exists already                              |
 | `409`  | `IDEMPOTENCY_KEY_REUSED` | The key belongs to a document with other data or another employee    |
 | `409`  | `DUPLICATE_DOCUMENT`     | The same paper is recorded already and the duplicate is unconfirmed  |
+| `409`  | `INSUFFICIENT_STOCK`     | The issue would make the stock of a product negative                 |
 | `413`  | `PAYLOAD_TOO_LARGE`      | The request body is too large                                        |
 | `429`  | `TOO_MANY_ATTEMPTS`      | Too many failed logins or wrong current passwords                    |
 | `500`  | `INTERNAL_ERROR`         | Unexpected error                                                     |
@@ -322,6 +347,6 @@ Other errors use one JSON format:
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: creating, listing and changing employees, resetting their passwords, username and password rules, and the admin creation command
 - `src/products/`: creating and listing products, their stock, and the rules for SKUs, names, units and quantities
-- `src/documents/`: recording receipts and reading documents, the rules for their fields, and the protection from repeated requests and duplicate papers
+- `src/documents/`: recording receipts and issues, reading documents, the rules for their fields, and the protection from repeated requests and duplicate papers
 - `src/db/`: database connection and Drizzle schema
 - `docs/adr/`: architecture decisions

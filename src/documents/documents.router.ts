@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { type RequestHandler, Router } from 'express';
 import { currentSession } from '../auth/require-session.ts';
 import type { Database } from '../db/database.ts';
 import { validationError } from '../errors.ts';
@@ -11,7 +11,7 @@ import {
   parseDocumentNumber,
   parseNote,
   parseReason,
-  RECEIPT_REASONS,
+  REASONS,
 } from './document-fields.ts';
 import {
   type NewDocument,
@@ -24,14 +24,8 @@ const MAX_LINES = 200;
 export function createDocumentsRouter(db: Database): Router {
   const router = Router();
 
-  router.post('/receipts', (req, res) => {
-    const { document, created } = recordDocument(db, {
-      ...parseNewReceipt(req.body),
-      idempotencyKey: parseIdempotencyKey(req.get('Idempotency-Key')),
-      recordedBy: currentSession(res).employee.id,
-    });
-    res.status(created ? 201 : 200).json(document);
-  });
+  router.post('/receipts', recordHandler(db, 'receipt'));
+  router.post('/issues', recordHandler(db, 'issue'));
 
   router.get('/documents/:id', (req, res) => {
     res.json(getDocument(db, parseId('Document', req.params.id)));
@@ -40,7 +34,22 @@ export function createDocumentsRouter(db: Database): Router {
   return router;
 }
 
-function parseNewReceipt(
+function recordHandler(
+  db: Database,
+  kind: NewDocument['kind'],
+): RequestHandler {
+  return (req, res) => {
+    const { document, created } = recordDocument(db, {
+      ...parseNewDocument(kind, req.body),
+      idempotencyKey: parseIdempotencyKey(req.get('Idempotency-Key')),
+      recordedBy: currentSession(res).employee.id,
+    });
+    res.status(created ? 201 : 200).json(document);
+  };
+}
+
+function parseNewDocument(
+  kind: NewDocument['kind'],
   body: unknown,
 ): Omit<NewDocument, 'idempotencyKey' | 'recordedBy'> {
   const fields = parseFields(body, [
@@ -51,22 +60,38 @@ function parseNewReceipt(
     'lines',
     'confirmDuplicate',
   ]);
-  const reason = parseReason(RECEIPT_REASONS, fields.reason);
+  const reason = parseReason(REASONS[kind], fields.reason);
   return {
-    kind: 'receipt',
+    kind,
     reason,
-    documentNumber: parseDocumentNumber(
-      parseString('documentNumber', fields.documentNumber),
-    ),
-    documentDate: parseDocumentDate(
-      parseString('documentDate', fields.documentDate),
-    ),
+    ...parsePaper(kind, fields.documentNumber, fields.documentDate),
     note: parseNote(
       fields.note === undefined ? '' : parseString('note', fields.note),
       reason,
     ),
     lines: parseLines(fields.lines),
     confirmDuplicate: parseConfirmDuplicate(fields.confirmDuplicate),
+  };
+}
+
+/** Only an issue can be recorded without a paper that confirms it. */
+function parsePaper(
+  kind: NewDocument['kind'],
+  documentNumber: unknown,
+  documentDate: unknown,
+): Pick<NewDocument, 'documentNumber' | 'documentDate'> {
+  if (
+    kind === 'issue' &&
+    documentNumber === undefined &&
+    documentDate === undefined
+  ) {
+    return { documentNumber: null, documentDate: null };
+  }
+  return {
+    documentNumber: parseDocumentNumber(
+      parseString('documentNumber', documentNumber),
+    ),
+    documentDate: parseDocumentDate(parseString('documentDate', documentDate)),
   };
 }
 
