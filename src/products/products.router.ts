@@ -1,9 +1,15 @@
-import { Router } from 'express';
+import { type Request, Router } from 'express';
 import type { Database } from '../db/database.ts';
+import { validationError } from '../errors.ts';
 import { parseFields, parseString } from '../json-body.ts';
+import { parseId } from '../path-id.ts';
 import { type CreateProductInput, createProduct } from './create-product.ts';
 import { listProducts } from './list-products.ts';
 import { parseUnit } from './product.ts';
+import { type HistoryPart, listMovements } from './product-history.ts';
+
+const DEFAULT_HISTORY_LIMIT = 50;
+const MAX_HISTORY_LIMIT = 200;
 
 export function createProductsRouter(db: Database): Router {
   const router = Router();
@@ -16,6 +22,11 @@ export function createProductsRouter(db: Database): Router {
     res.status(201).json(createProduct(db, parseNewProduct(req.body)));
   });
 
+  router.get('/:id/movements', (req, res) => {
+    const id = parseId('Product', req.params.id);
+    res.json(listMovements(db, id, parseHistoryPart(req.query)));
+  });
+
   return router;
 }
 
@@ -26,4 +37,29 @@ function parseNewProduct(body: unknown): CreateProductInput {
     name: parseString('name', name),
     unit: parseUnit(unit),
   };
+}
+
+function parseHistoryPart({ limit, before }: Request['query']): HistoryPart {
+  return {
+    limit:
+      limit === undefined
+        ? DEFAULT_HISTORY_LIMIT
+        : parseQueryInteger('limit', limit, MAX_HISTORY_LIMIT),
+    before:
+      before === undefined ? undefined : parseQueryInteger('before', before),
+  };
+}
+
+/** Returns a positive integer from the query, or throws when it is not one. */
+function parseQueryInteger(
+  name: string,
+  value: unknown,
+  max = Number.MAX_SAFE_INTEGER,
+): number {
+  const number = Number(value);
+  // A repeated parameter is an array, not a string.
+  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || number > max) {
+    throw validationError(`"${name}" must be an integer from 1 to ${max}`);
+  }
+  return number;
 }

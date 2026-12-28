@@ -5,8 +5,26 @@ import { documents, employees, movements, products } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
 import { fromThousandths } from '../products/quantity.ts';
 
-const recorders = alias(employees, 'recorders');
-const cancellers = alias(employees, 'cancellers');
+export const recorders = alias(employees, 'recorders');
+export const cancellers = alias(employees, 'cancellers');
+
+/**
+ * The columns of a document without its lines. A query that selects them joins
+ * `recorders` and, because most documents are not cancelled, left joins
+ * `cancellers`.
+ */
+export const headerColumns = {
+  id: documents.id,
+  kind: documents.kind,
+  reason: documents.reason,
+  documentNumber: documents.documentNumber,
+  documentDate: documents.documentDate,
+  note: documents.note,
+  recordedBy: { id: recorders.id, username: recorders.username },
+  recordedAt: documents.recordedAt,
+  cancelledBy: { id: cancellers.id, username: cancellers.username },
+  cancelledAt: documents.cancelledAt,
+};
 
 /** A document as responses show it, without its lines. */
 export type DocumentHeader = NonNullable<ReturnType<typeof readHeader>>;
@@ -33,18 +51,7 @@ export function getDocument(
 
 function readHeader(db: Pick<Database, 'select'>, id: number) {
   return db
-    .select({
-      id: documents.id,
-      kind: documents.kind,
-      reason: documents.reason,
-      documentNumber: documents.documentNumber,
-      documentDate: documents.documentDate,
-      note: documents.note,
-      recordedBy: { id: recorders.id, username: recorders.username },
-      recordedAt: documents.recordedAt,
-      cancelledBy: { id: cancellers.id, username: cancellers.username },
-      cancelledAt: documents.cancelledAt,
-    })
+    .select(headerColumns)
     .from(documents)
     .innerJoin(recorders, eq(recorders.id, documents.recordedBy))
     .leftJoin(cancellers, eq(cancellers.id, documents.cancelledBy))

@@ -211,6 +211,45 @@ Unless the response is `201`, nothing is created.
 
 - `200` with an array of all products, including deactivated ones. Each has the same format as above. They are in English alphabetical order by name without regard to letter case, then ordered by id.
 
+### `GET /products/:id/movements`
+
+Shows the history of a product: its movements, newest first. Movements of cancelled documents are included.
+
+- `limit` is the highest number of movements to return, from 1 to 200. The default is 50.
+- `before` is the id of a movement. Only movements with a smaller id are returned.
+
+The response is:
+
+- `200` with an array of movements. Each has the document it belongs to, in the same format as in [`POST /receipts`](#post-receipts) but without `lines`:
+
+  ```json
+  [
+    {
+      "id": 1,
+      "quantity": 10,
+      "document": {
+        "id": 1,
+        "kind": "receipt",
+        "reason": "supplier_delivery",
+        "documentNumber": "INV-1",
+        "documentDate": "2026-01-15",
+        "note": "Two boxes",
+        "recordedBy": { "id": 2, "username": "taras" },
+        "recordedAt": "2026-01-16T09:30:00.000Z",
+        "cancelledBy": null,
+        "cancelledAt": null
+      }
+    }
+  ]
+  ```
+
+  Quantities are positive: the `kind` of the document says whether the product entered or left the inventory. The array is empty when the product has no movements.
+
+- `400` with the code `VALIDATION_ERROR` when the id, `limit` or `before` is invalid
+- `404` with the code `PRODUCT_NOT_FOUND` when no product has this id
+
+To load a long history in parts, send the first request without `before`. Then send the id of the last movement you received as `before`, for example `GET /products/1/movements?limit=50&before=120`. An array shorter than `limit` is the last part.
+
 ### `POST /receipts`
 
 Records products that enter the inventory and adds them to the stock. A receipt is a document with one or more lines, and it is saved whole or not at all.
@@ -335,7 +374,7 @@ Other errors use one JSON format:
 
 | Status | Code                         | When                                                                  |
 | ------ | ---------------------------- | --------------------------------------------------------------------- |
-| `400`  | `VALIDATION_ERROR`           | Malformed JSON, or a missing, unknown or invalid field, id or header  |
+| `400`  | `VALIDATION_ERROR`           | Malformed JSON, or a missing, unknown or invalid field or other input |
 | `401`  | `UNAUTHENTICATED`            | No valid session                                                      |
 | `401`  | `INVALID_CREDENTIALS`        | Login failed, or the current password is wrong                        |
 | `403`  | `FORBIDDEN`                  | A storekeeper calls an endpoint for admins only                       |
@@ -361,7 +400,7 @@ Other errors use one JSON format:
 - `src/auth/`: login, the login attempt limit, logout, changing one's own password, sessions, the check that protects every route and the check for admins
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: creating, listing and changing employees, resetting their passwords, username and password rules, and the admin creation command
-- `src/products/`: creating and listing products, their stock, and the rules for SKUs, names, units and quantities
+- `src/products/`: creating and listing products, their stock and history, and the rules for SKUs, names, units and quantities
 - `src/documents/`: recording receipts and issues, reading and cancelling documents, the rules for their fields, and the protection from repeated requests and duplicate papers
 - `src/db/`: database connection and Drizzle schema
 - `docs/adr/`: architecture decisions
