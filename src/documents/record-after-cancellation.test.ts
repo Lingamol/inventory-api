@@ -3,9 +3,11 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
   addStock,
+  getStockBySku,
+  PAPER,
+  postCancellation,
   postIssue,
   postReceipt,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
@@ -37,31 +39,26 @@ describe.each([
     return {
       reason: 'other',
       note: 'Same',
-      documentNumber: 'P-1',
-      documentDate: '2026-01-15',
+      ...PAPER,
       lines: [{ productId: tea, quantity }],
     };
   }
 
-  function cancel(id: number) {
-    return agent.post(`/documents/${id}/cancellation`);
-  }
-
   test('the corrected document can have the same paper', async () => {
     const wrong = await post(agent, paper(3));
-    await cancel(wrong.body.id);
+    await postCancellation(agent, wrong.body.id);
 
     const response = await post(agent, paper(4));
 
     expect(response.status).toBe(201);
     expect(response.body.id).not.toBe(wrong.body.id);
-    expect(await readStock(agent)).toEqual({ TEA: corrected });
+    expect(await getStockBySku(agent)).toEqual({ TEA: corrected });
   });
 
   test('the paper is still refused while another document has it', async () => {
     const first = await post(agent, paper(3));
     const second = await post(agent, { ...paper(3), confirmDuplicate: true });
-    await cancel(first.body.id);
+    await postCancellation(agent, first.body.id);
 
     const response = await post(agent, paper(4));
 
@@ -75,13 +72,13 @@ describe.each([
   test('a repeat returns the cancelled document and records nothing', async () => {
     const key = randomUUID();
     const first = await post(agent, paper(3), key);
-    const cancelled = await cancel(first.body.id);
+    const cancelled = await postCancellation(agent, first.body.id);
 
     const response = await post(agent, paper(3), key);
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(cancelled.body);
     expect(response.body.cancelledBy.username).toBe('taras');
-    expect(await readStock(agent)).toEqual({ TEA: 10 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 10 });
   });
 });

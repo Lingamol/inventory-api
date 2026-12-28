@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
   addStock,
+  getStockBySku,
+  PAPER,
   postIssue,
   postReceipt,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
@@ -13,9 +14,7 @@ import {
   type TestApi,
 } from '../testing/test-api.ts';
 
-const PAPER = { documentNumber: 'P-1', documentDate: '2026-01-15' };
-
-describe('repeated and duplicate issues', () => {
+describe('Idempotency-Key of POST /issues', () => {
   let api: TestApi;
   let agent: Agent;
   let key: string;
@@ -41,7 +40,7 @@ describe('repeated and duplicate issues', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
-    expect(await readStock(agent)).toEqual({ TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 3 });
   });
 
   test('a repeat succeeds after the first issue used up all the stock', async () => {
@@ -52,7 +51,7 @@ describe('repeated and duplicate issues', () => {
     expect(first.status).toBe(201);
     expect(second.status).toBe(200);
     expect(second.body).toEqual(first.body);
-    expect(await readStock(agent)).toEqual({ TEA: 0 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 0 });
   });
 
   test('two parallel requests with one key create one document', async () => {
@@ -62,7 +61,7 @@ describe('repeated and duplicate issues', () => {
     ]);
 
     expect(responses.map(({ status }) => status).sort()).toEqual([200, 201]);
-    expect(await readStock(agent)).toEqual({ TEA: 0 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 0 });
   });
 
   test.each([
@@ -96,47 +95,7 @@ describe('repeated and duplicate issues', () => {
       expect(first.status).toBe(201);
       expect(response.status).toBe(409);
       expect(response.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
-      expect(await readStock(agent)).toEqual({ TEA: stock });
+      expect(await getStockBySku(agent)).toEqual({ TEA: stock });
     },
   );
-
-  test('an issue with the paper of another issue is refused', async () => {
-    const body = { ...PAPER, reason: 'sale', lines };
-    const first = await postIssue(agent, body);
-
-    const response = await postIssue(agent, { ...body, documentNumber: 'p-1' });
-
-    expect(response.status).toBe(409);
-    expect(response.body.error).toEqual({
-      code: 'DUPLICATE_DOCUMENT',
-      message: expect.stringMatching(new RegExp(`\\b${first.body.id}\\b`)),
-    });
-  });
-
-  test.each([
-    ['an issue', 'a receipt', postIssue, postReceipt],
-    ['a receipt', 'an issue', postReceipt, postIssue],
-  ])(
-    '%s with the paper of %s is accepted',
-    async (_second, _first, postSecond, postFirst) => {
-      const body = { ...PAPER, reason: 'other', note: 'Same', lines };
-      const first = await postFirst(agent, body);
-
-      const response = await postSecond(agent, body);
-
-      expect([first.status, response.status]).toEqual([201, 201]);
-      expect(await readStock(agent)).toEqual({ TEA: 3 });
-    },
-  );
-
-  test('issues without a document number are never duplicates', async () => {
-    const one = lines.map((line) => ({ ...line, quantity: 1 }));
-
-    const first = await postIssue(agent, { reason: 'damage', lines: one });
-    const second = await postIssue(agent, { reason: 'damage', lines: one });
-
-    expect([first.status, second.status]).toEqual([201, 201]);
-    expect(second.body.id).not.toBe(first.body.id);
-    expect(await readStock(agent)).toEqual({ TEA: 1 });
-  });
 });

@@ -2,6 +2,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
+  postCancellation,
   postIssue,
   postReceipt,
   RECEIPT,
@@ -109,9 +110,7 @@ describe('GET /products/:id/movements', () => {
       ...RECEIPT,
       lines: [{ productId: tea, quantity: 10 }],
     });
-    const { body: cancelled } = await colleague.post(
-      `/documents/${receipt.id}/cancellation`,
-    );
+    const { body: cancelled } = await postCancellation(colleague, receipt.id);
     for (const { id } of [recorder, canceller]) {
       const { status } = await admin
         .patch(`/employees/${id}`)

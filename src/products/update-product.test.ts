@@ -1,6 +1,12 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import { addProduct, postReceipt, RECEIPT } from '../testing/inventory.ts';
+import {
+  addProduct,
+  getProducts,
+  patchProduct,
+  postReceipt,
+  RECEIPT,
+} from '../testing/inventory.ts';
 import {
   type Agent,
   createTestApi,
@@ -22,14 +28,6 @@ describe('PATCH /products/:id', () => {
     api.close();
   });
 
-  function change(id: number | string, body: object) {
-    return agent.patch(`/products/${id}`).send(body);
-  }
-
-  async function list() {
-    return (await agent.get('/products')).body;
-  }
-
   test.each([
     ['the SKU', { sku: ' tea-2 ' }, { sku: 'TEA-2' }],
     ['the name', { name: ' Green tea ' }, { name: 'Green tea' }],
@@ -41,7 +39,7 @@ describe('PATCH /products/:id', () => {
       { sku: 'MINT', name: 'Mint', unit: 'g', active: false },
     ],
   ])('changes %s and keeps the rest', async (_case, body, changed) => {
-    const response = await change(tea, body);
+    const response = await patchProduct(agent, tea, body);
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -53,38 +51,47 @@ describe('PATCH /products/:id', () => {
       stock: 0,
       ...changed,
     });
-    expect(await list()).toEqual([response.body]);
+    expect(await getProducts(agent)).toEqual([response.body]);
   });
 
   test.each([true, false])(
     'refuses the SKU of another product in any letter case when that product has active %s',
     async (active) => {
       const mint = await addProduct(agent, 'MINT');
-      await change(mint, { active });
-      const before = await list();
+      await patchProduct(agent, mint, { active });
+      const before = await getProducts(agent);
 
-      const response = await change(tea, { name: 'Mint', sku: ' mint ' });
+      const response = await patchProduct(agent, tea, {
+        name: 'Mint',
+        sku: ' mint ',
+      });
 
       expect(response.status).toBe(409);
       expect(response.body).toEqual({
         error: { code: 'SKU_TAKEN', message: 'SKU "MINT" is taken' },
       });
-      expect(await list()).toEqual(before);
+      expect(await getProducts(agent)).toEqual(before);
     },
   );
 
   test('a product may keep its own SKU', async () => {
-    const response = await change(tea, { sku: 'tea', name: 'Green tea' });
+    const response = await patchProduct(agent, tea, {
+      sku: 'tea',
+      name: 'Green tea',
+    });
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ sku: 'TEA', name: 'Green tea' });
   });
 
   test('a deactivated product can be corrected and activated again', async () => {
-    await change(tea, { active: false });
+    await patchProduct(agent, tea, { active: false });
 
-    const corrected = await change(tea, { sku: 'TEA-2', name: 'Old tea' });
-    const activated = await change(tea, { active: true });
+    const corrected = await patchProduct(agent, tea, {
+      sku: 'TEA-2',
+      name: 'Old tea',
+    });
+    const activated = await patchProduct(agent, tea, { active: true });
 
     expect(corrected.status).toBe(200);
     expect(corrected.body).toMatchObject({
@@ -97,7 +104,7 @@ describe('PATCH /products/:id', () => {
   });
 
   test('the SKU of a deactivated product stays taken for a new one', async () => {
-    await change(tea, { active: false });
+    await patchProduct(agent, tea, { active: false });
 
     const response = await agent
       .post('/products')
@@ -113,7 +120,7 @@ describe('PATCH /products/:id', () => {
       lines: [{ productId: tea, quantity: 1 }],
     });
 
-    await change(tea, { sku: 'TEA-2', name: 'Green tea' });
+    await patchProduct(agent, tea, { sku: 'TEA-2', name: 'Green tea' });
 
     const { body } = await agent.get(`/documents/${receipt.id}`);
     expect(body.lines[0].product).toEqual({
@@ -125,7 +132,7 @@ describe('PATCH /products/:id', () => {
   });
 
   test('an unknown id gets 404', async () => {
-    const response = await change(999, { name: 'Green tea' });
+    const response = await patchProduct(agent, 999, { name: 'Green tea' });
 
     expect(response.status).toBe(404);
     expect(response.body.error).toEqual({
@@ -137,7 +144,7 @@ describe('PATCH /products/:id', () => {
   test.each(['0', '-1', '1.5', 'abc'])(
     'rejects the invalid id "%s"',
     async (id) => {
-      const response = await change(id, { name: 'Green tea' });
+      const response = await patchProduct(agent, id, { name: 'Green tea' });
 
       expect(response.status).toBe(400);
       expect(response.body.error.code).toBe('VALIDATION_ERROR');
@@ -156,15 +163,15 @@ describe('PATCH /products/:id', () => {
     ['an unknown unit', { name: 'Green tea', unit: 'box' }],
     ['an active flag that is not a boolean', { name: 'Green tea', active: 0 }],
   ])('rejects %s and changes nothing', async (_case, body) => {
-    const before = await list();
+    const before = await getProducts(agent);
 
-    const response = await change(tea, body);
+    const response = await patchProduct(agent, tea, body);
 
     expect(response.status).toBe(400);
     expect(response.body).toEqual({
       error: { code: 'VALIDATION_ERROR', message: expect.any(String) },
     });
-    expect(await list()).toEqual(before);
+    expect(await getProducts(agent)).toEqual(before);
   });
 
   test('rejects a request without a body', async () => {
@@ -177,22 +184,20 @@ describe('PATCH /products/:id', () => {
   test('an admin can change a product', async () => {
     const admin = await api.signIn('olena', 'admin');
 
-    const response = await admin
-      .patch(`/products/${tea}`)
-      .send({ name: 'Green tea' });
+    const response = await patchProduct(admin, tea, { name: 'Green tea' });
 
     expect(response.status).toBe(200);
   });
 
   test('a request without a session gets 401 and changes nothing', async () => {
-    const before = await list();
+    const before = await getProducts(agent);
 
-    const response = await request(api.app)
-      .patch(`/products/${tea}`)
-      .send({ name: 'Green tea' });
+    const response = await patchProduct(request.agent(api.app), tea, {
+      name: 'Green tea',
+    });
 
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe('UNAUTHENTICATED');
-    expect(await list()).toEqual(before);
+    expect(await getProducts(agent)).toEqual(before);
   });
 });

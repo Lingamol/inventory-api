@@ -1,6 +1,11 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { addProduct, postReceipt, RECEIPT } from '../testing/inventory.ts';
+import {
+  addProduct,
+  postCancellation,
+  postReceipt,
+  RECEIPT,
+} from '../testing/inventory.ts';
 import {
   type Agent,
   createTestApi,
@@ -38,9 +43,7 @@ describe('POST /documents/:id/cancellation', () => {
     const { body: canceller } = await colleague.get('/auth/me');
     const before = Date.now();
 
-    const response = await colleague.post(
-      `/documents/${document.id}/cancellation`,
-    );
+    const response = await postCancellation(colleague, document.id);
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -57,10 +60,9 @@ describe('POST /documents/:id/cancellation', () => {
 
   test('a second cancellation is refused and keeps the first one', async () => {
     const document = await recordReceipt();
-    const path = `/documents/${document.id}/cancellation`;
-    const first = await colleague.post(path);
+    const first = await postCancellation(colleague, document.id);
 
-    const response = await agent.post(path);
+    const response = await postCancellation(agent, document.id);
 
     expect(response.status).toBe(409);
     expect(response.body.error).toEqual({
@@ -73,11 +75,10 @@ describe('POST /documents/:id/cancellation', () => {
 
   test('of two parallel cancellations, exactly one succeeds', async () => {
     const document = await recordReceipt();
-    const path = `/documents/${document.id}/cancellation`;
 
     const responses = await Promise.all([
-      agent.post(path),
-      colleague.post(path),
+      postCancellation(agent, document.id),
+      postCancellation(colleague, document.id),
     ]);
 
     expect(responses.map(({ status }) => status).sort()).toEqual([200, 409]);
@@ -92,9 +93,7 @@ describe('POST /documents/:id/cancellation', () => {
     // The sessions from a year ago have ended.
     const newcomer = await api.signIn('ivan');
 
-    const response = await newcomer.post(
-      `/documents/${document.id}/cancellation`,
-    );
+    const response = await postCancellation(newcomer, document.id);
 
     expect(response.status).toBe(200);
     expect(response.body.recordedAt).toBe(document.recordedAt);
@@ -102,7 +101,7 @@ describe('POST /documents/:id/cancellation', () => {
   });
 
   test('an unknown id gives 404', async () => {
-    const response = await agent.post('/documents/999/cancellation');
+    const response = await postCancellation(agent, 999);
 
     expect(response.status).toBe(404);
     expect(response.body.error.code).toBe('DOCUMENT_NOT_FOUND');
@@ -111,7 +110,7 @@ describe('POST /documents/:id/cancellation', () => {
   test.each(['0', '1.5', 'abc'])(
     'the invalid id "%s" gives 400',
     async (id) => {
-      const response = await agent.post(`/documents/${id}/cancellation`);
+      const response = await postCancellation(agent, id);
 
       expect(response.status).toBe(400);
       expect(response.body.error.code).toBe('VALIDATION_ERROR');
@@ -121,8 +120,9 @@ describe('POST /documents/:id/cancellation', () => {
   test('a request without a session gets 401 and cancels nothing', async () => {
     const document = await recordReceipt();
 
-    const response = await request(api.app).post(
-      `/documents/${document.id}/cancellation`,
+    const response = await postCancellation(
+      request.agent(api.app),
+      document.id,
     );
 
     expect(response.status).toBe(401);

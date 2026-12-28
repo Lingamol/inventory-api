@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
+  getStockBySku,
   postReceipt,
   RECEIPT,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
@@ -45,7 +45,7 @@ describe('duplicate papers in POST /receipts', () => {
       code: 'DUPLICATE_DOCUMENT',
       message: expect.stringMatching(new RegExp(`\\b${first.body.id}\\b`)),
     });
-    expect(await readStock(agent)).toEqual({ COFFEE: 0, TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ COFFEE: 0, TEA: 3 });
   });
 
   test('the letter case of the document number does not matter', async () => {
@@ -58,7 +58,7 @@ describe('duplicate papers in POST /receipts', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('DUPLICATE_DOCUMENT');
-    expect(await readStock(agent)).toEqual({ TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 3 });
   });
 
   test.each([
@@ -71,7 +71,7 @@ describe('duplicate papers in POST /receipts', () => {
     const response = await postReceipt(agent, { ...body, ...changes });
 
     expect(response.status).toBe(201);
-    expect(await readStock(agent)).toEqual({ TEA: 6 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 6 });
   });
 
   test('a confirmed duplicate is recorded with the key that was refused', async () => {
@@ -88,7 +88,7 @@ describe('duplicate papers in POST /receipts', () => {
     expect(refused.status).toBe(409);
     expect(response.status).toBe(201);
     expect(response.body.id).not.toBe(first.body.id);
-    expect(await readStock(agent)).toEqual({ TEA: 6 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 6 });
   });
 
   test('"confirmDuplicate": false does not confirm', async () => {
@@ -110,7 +110,7 @@ describe('duplicate papers in POST /receipts', () => {
 
       expect(response.status).toBe(400);
       expect(response.body.error.code).toBe('VALIDATION_ERROR');
-      expect(await readStock(agent)).toEqual({ TEA: 0 });
+      expect(await getStockBySku(agent)).toEqual({ TEA: 0 });
     },
   );
 
@@ -139,7 +139,7 @@ describe('duplicate papers in POST /receipts', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
-    expect(await readStock(agent)).toEqual({ TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 3 });
   });
 
   test.each([
@@ -165,7 +165,7 @@ describe('duplicate papers in POST /receipts', () => {
       expect(first.status).toBe(201);
       expect(response.status).toBe(200);
       expect(response.body).toEqual(first.body);
-      expect(await readStock(agent)).toEqual({ TEA: 3 });
+      expect(await getStockBySku(agent)).toEqual({ TEA: 3 });
     },
   );
 
@@ -185,6 +185,6 @@ describe('duplicate papers in POST /receipts', () => {
     ]);
 
     expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
-    expect(await readStock(agent)).toEqual({ TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 3 });
   });
 });

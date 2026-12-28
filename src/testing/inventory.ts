@@ -8,6 +8,9 @@ export const RECEIPT = {
   documentDate: '2026-01-15',
 };
 
+/** The number and date of a paper, for a document of either kind. */
+export const PAPER = { documentNumber: 'P-1', documentDate: '2026-01-15' };
+
 /** Creates a product, named after its SKU, and returns its id. */
 export async function addProduct(
   agent: Agent,
@@ -39,6 +42,23 @@ export function postIssue(
   return agent.post('/issues').set('Idempotency-Key', key).send(body);
 }
 
+export function postCancellation(agent: Agent, documentId: number | string) {
+  return agent.post(`/documents/${documentId}/cancellation`);
+}
+
+export function patchProduct(
+  agent: Agent,
+  id: number | string,
+  changes: object,
+) {
+  return agent.patch(`/products/${id}`).send(changes);
+}
+
+/** Returns every product as the list shows it. */
+export async function getProducts(agent: Agent) {
+  return (await agent.get('/products')).body;
+}
+
 /** Records a receipt that brings one product into the inventory. */
 export async function addStock(
   agent: Agent,
@@ -57,9 +77,14 @@ export async function addStock(
 }
 
 /** Returns the stock of every product by SKU. */
-export async function readStock(agent: Agent): Promise<Record<string, number>> {
-  const { body } = await agent.get('/products');
+export async function getStockBySku(
+  agent: Agent,
+): Promise<Record<string, number>> {
+  const products = await getProducts(agent);
   return Object.fromEntries(
-    body.map(({ sku, stock }: { sku: string; stock: number }) => [sku, stock]),
+    products.map(({ sku, stock }: { sku: string; stock: number }) => [
+      sku,
+      stock,
+    ]),
   );
 }

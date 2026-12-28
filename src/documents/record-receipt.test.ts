@@ -1,9 +1,10 @@
+import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
+  getStockBySku,
   postReceipt,
   RECEIPT,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
@@ -67,6 +68,22 @@ describe('POST /receipts', () => {
     const recordedAt = Date.parse(response.body.recordedAt);
     expect(recordedAt).toBeGreaterThanOrEqual(before);
     expect(recordedAt).toBeLessThanOrEqual(Date.now());
-    expect(await readStock(agent)).toEqual({ FLOUR: 2.5, TEA: 10 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 2.5, TEA: 10 });
+  });
+
+  test('a request without a session gets 401 and records nothing', async () => {
+    const flour = await addProduct(agent, 'FLOUR', 'kg');
+
+    const response = await postReceipt(request.agent(api.app), {
+      ...RECEIPT,
+      lines: [
+        { productId: tea, quantity: 2 },
+        { productId: flour, quantity: 0.5 },
+      ],
+    });
+
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHENTICATED');
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 0, TEA: 0 });
   });
 });

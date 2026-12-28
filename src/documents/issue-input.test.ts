@@ -2,18 +2,17 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   addProduct,
   addStock,
+  getStockBySku,
+  PAPER,
   postIssue,
   postReceipt,
   RECEIPT,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
   createTestApi,
   type TestApi,
 } from '../testing/test-api.ts';
-
-const PAPER = { documentNumber: 'TILL-1', documentDate: '2026-01-15' };
 
 describe('input of POST /issues', () => {
   let api: TestApi;
@@ -88,7 +87,7 @@ describe('input of POST /issues', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
-    expect(await readStock(agent)).toEqual({ TEA: 5 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 5 });
   });
 
   test.each([
@@ -104,7 +103,7 @@ describe('input of POST /issues', () => {
     const response = await postReceipt(agent, { ...RECEIPT, reason, lines });
 
     expect(response.status).toBe(400);
-    expect(await readStock(agent)).toEqual({ TEA: 5 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 5 });
   });
 
   test('accepts a document date of today and refuses tomorrow', async () => {

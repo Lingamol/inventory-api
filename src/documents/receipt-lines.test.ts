@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
+  getStockBySku,
   postReceipt,
   RECEIPT,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
@@ -41,7 +41,7 @@ describe('quantities and products of a receipt', () => {
 
       expect(response.status).toBe(201);
       expect(response.body.lines[0].quantity).toBe(quantity);
-      expect(await readStock(agent)).toEqual({ FLOUR: quantity, TEA: 0 });
+      expect(await getStockBySku(agent)).toEqual({ FLOUR: quantity, TEA: 0 });
     },
   );
 
@@ -62,7 +62,7 @@ describe('quantities and products of a receipt', () => {
       lines: [{ productId: flour, quantity: 0.2 }],
     });
 
-    expect(await readStock(agent)).toEqual({ FLOUR: 0.3, TEA: 0 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 0.3, TEA: 0 });
   });
 
   test.each([
@@ -83,7 +83,7 @@ describe('quantities and products of a receipt', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
-    expect(await readStock(agent)).toEqual({ FLOUR: 0, TEA: 0 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 0, TEA: 0 });
   });
 
   test('refuses 1.5 pcs, names the SKU and saves no line', async () => {
@@ -97,7 +97,7 @@ describe('quantities and products of a receipt', () => {
       code: 'VALIDATION_ERROR',
       message: expect.stringContaining('TEA'),
     });
-    expect(await readStock(agent)).toEqual({ FLOUR: 0, TEA: 0 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 0, TEA: 0 });
   });
 
   test('refuses an unknown product, names its id and saves no line', async () => {
@@ -111,7 +111,7 @@ describe('quantities and products of a receipt', () => {
       code: 'PRODUCT_NOT_FOUND',
       message: expect.stringContaining(String(UNKNOWN_ID)),
     });
-    expect(await readStock(agent)).toEqual({ FLOUR: 0, TEA: 0 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 0, TEA: 0 });
   });
 
   test('reports an unknown product before a quantity that a unit does not allow', async () => {

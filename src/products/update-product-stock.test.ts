@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
   addStock,
+  getProducts,
+  patchProduct,
+  postCancellation,
   postIssue,
   postReceipt,
   RECEIPT,
@@ -27,25 +30,21 @@ describe('movements and stock in PATCH /products/:id', () => {
     api.close();
   });
 
-  function change(body: object) {
-    return agent.patch(`/products/${tea}`).send(body);
-  }
-
-  async function list() {
-    return (await agent.get('/products')).body;
-  }
-
   test('a product with movements keeps its unit', async () => {
     await addStock(agent, tea, 2);
 
-    const response = await change({ sku: 'TEA-2', name: 'New', unit: 'kg' });
+    const response = await patchProduct(agent, tea, {
+      sku: 'TEA-2',
+      name: 'New',
+      unit: 'kg',
+    });
 
     expect(response.status).toBe(409);
     expect(response.body.error).toEqual({
       code: 'UNIT_LOCKED',
       message: expect.stringContaining('"TEA"'),
     });
-    expect(await list()).toEqual([
+    expect(await getProducts(agent)).toEqual([
       { id: tea, sku: 'TEA', name: 'TEA', unit: 'pcs', active: true, stock: 2 },
     ]);
   });
@@ -55,9 +54,9 @@ describe('movements and stock in PATCH /products/:id', () => {
       ...RECEIPT,
       lines: [{ productId: tea, quantity: 2 }],
     });
-    await agent.post(`/documents/${receipt.id}/cancellation`);
+    await postCancellation(agent, receipt.id);
 
-    const response = await change({ unit: 'kg' });
+    const response = await patchProduct(agent, tea, { unit: 'kg' });
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('UNIT_LOCKED');
@@ -66,7 +65,10 @@ describe('movements and stock in PATCH /products/:id', () => {
   test('the current unit is accepted on a product with movements', async () => {
     await addStock(agent, tea, 2);
 
-    const response = await change({ unit: 'pcs', name: 'Green tea' });
+    const response = await patchProduct(agent, tea, {
+      unit: 'pcs',
+      name: 'Green tea',
+    });
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
@@ -79,7 +81,7 @@ describe('movements and stock in PATCH /products/:id', () => {
   test('movements of another product do not lock the unit', async () => {
     await addStock(agent, await addProduct(agent, 'MINT'), 2);
 
-    const response = await change({ unit: 'kg' });
+    const response = await patchProduct(agent, tea, { unit: 'kg' });
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ unit: 'kg', stock: 0 });
@@ -88,14 +90,17 @@ describe('movements and stock in PATCH /products/:id', () => {
   test('a product with stock cannot be deactivated', async () => {
     await addStock(agent, tea, 2);
 
-    const response = await change({ name: 'Old tea', active: false });
+    const response = await patchProduct(agent, tea, {
+      name: 'Old tea',
+      active: false,
+    });
 
     expect(response.status).toBe(409);
     expect(response.body.error).toEqual({
       code: 'PRODUCT_HAS_STOCK',
       message: expect.stringContaining('"TEA"'),
     });
-    expect(await list()).toEqual([
+    expect(await getProducts(agent)).toEqual([
       { id: tea, sku: 'TEA', name: 'TEA', unit: 'pcs', active: true, stock: 2 },
     ]);
   });
@@ -107,17 +112,17 @@ describe('movements and stock in PATCH /products/:id', () => {
       lines: [{ productId: tea, quantity: 2 }],
     });
 
-    const response = await change({ active: false });
+    const response = await patchProduct(agent, tea, { active: false });
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ active: false, stock: 0 });
-    expect(await list()).toEqual([response.body]);
+    expect(await getProducts(agent)).toEqual([response.body]);
   });
 
   test('a product with stock accepts "active": true', async () => {
     await addStock(agent, tea, 2);
 
-    const response = await change({ active: true });
+    const response = await patchProduct(agent, tea, { active: true });
 
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ active: true, stock: 2 });

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
   addStock,
+  getStockBySku,
   postIssue,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
@@ -68,7 +68,7 @@ describe('POST /issues', () => {
         },
       ],
     });
-    expect(await readStock(agent)).toEqual({ FLOUR: 1.495, TEA: 6 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 1.495, TEA: 6 });
   });
 
   test('records an issue without a document number and date', async () => {
@@ -84,7 +84,7 @@ describe('POST /issues', () => {
       documentDate: null,
       note: null,
     });
-    expect(await readStock(agent)).toEqual({ FLOUR: 2.5, TEA: 9 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 2.5, TEA: 9 });
   });
 
   test('GET /documents/:id returns the issue', async () => {
@@ -106,6 +106,6 @@ describe('POST /issues', () => {
 
     expect(response.status).toBe(401);
     expect(response.body.error.code).toBe('UNAUTHENTICATED');
-    expect(await readStock(agent)).toEqual({ FLOUR: 2.5, TEA: 10 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 2.5, TEA: 10 });
   });
 });

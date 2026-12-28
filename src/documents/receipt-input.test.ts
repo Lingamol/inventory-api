@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { products } from '../db/schema.ts';
 import {
   addProduct,
+  getStockBySku,
   postReceipt,
   RECEIPT,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
@@ -171,7 +171,7 @@ describe('input of POST /receipts', () => {
     expect(response.body).toEqual({
       error: { code: 'VALIDATION_ERROR', message: expect.any(String) },
     });
-    expect(await readStock(agent)).toEqual({ TEA: 0 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 0 });
   });
 
   test('refuses a note with an unpaired surrogate', async () => {
@@ -188,7 +188,7 @@ describe('input of POST /receipts', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
-    expect(await readStock(agent)).toEqual({ TEA: 0 });
+    expect(await getStockBySku(agent)).toEqual({ TEA: 0 });
   });
 
   test('accepts 29 February of a leap year', async () => {

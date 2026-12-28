@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
   addStock,
+  getStockBySku,
+  patchProduct,
+  postCancellation,
   postIssue,
   postReceipt,
   RECEIPT,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
@@ -33,7 +35,7 @@ describe('documents with a deactivated product', () => {
   });
 
   async function setActive(id: number, active: boolean) {
-    const response = await agent.patch(`/products/${id}`).send({ active });
+    const response = await patchProduct(agent, id, { active });
     expect(response.status).toBe(200);
   }
 
@@ -67,7 +69,7 @@ describe('documents with a deactivated product', () => {
       message: expect.stringContaining('"SALT"'),
     });
     expect(response.body.error.message).not.toContain('TEA');
-    expect(await readStock(agent)).toEqual({ SALT: 0, TEA: 5 });
+    expect(await getStockBySku(agent)).toEqual({ SALT: 0, TEA: 5 });
   });
 
   test('records documents again after activation, with the key of a refused one', async () => {
@@ -140,7 +142,7 @@ describe('documents with a deactivated product', () => {
       await setActive(salt, false);
       const { body: before } = await agent.get(`/documents/${id}`);
 
-      const refused = await agent.post(`/documents/${id}/cancellation`);
+      const refused = await postCancellation(agent, id);
 
       // Cancelling the receipt would also make the stock of SALT negative.
       expect(refused.status).toBe(409);
@@ -150,11 +152,11 @@ describe('documents with a deactivated product', () => {
       });
       expect(refused.body.error.message).not.toContain('TEA');
       expect((await agent.get(`/documents/${id}`)).body).toEqual(before);
-      expect(await readStock(agent)).toEqual({ SALT: 0, TEA: 5 });
+      expect(await getStockBySku(agent)).toEqual({ SALT: 0, TEA: 5 });
 
       await setActive(salt, true);
       await addStock(agent, salt, 1);
-      const accepted = await agent.post(`/documents/${id}/cancellation`);
+      const accepted = await postCancellation(agent, id);
       expect(accepted.status).toBe(200);
     },
   );
@@ -164,10 +166,10 @@ describe('documents with a deactivated product', () => {
       ...RECEIPT,
       lines: [{ productId: salt, quantity: 1 }],
     });
-    await agent.post(`/documents/${receipt.id}/cancellation`);
+    await postCancellation(agent, receipt.id);
     await setActive(salt, false);
 
-    const response = await agent.post(`/documents/${receipt.id}/cancellation`);
+    const response = await postCancellation(agent, receipt.id);
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('DOCUMENT_ALREADY_CANCELLED');

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import {
   addProduct,
+  getStockBySku,
   postReceipt,
   RECEIPT,
-  readStock,
 } from '../testing/inventory.ts';
 import {
   type Agent,
@@ -47,7 +47,7 @@ describe('Idempotency-Key of POST /receipts', () => {
       code: 'VALIDATION_ERROR',
       message: expect.stringContaining('Idempotency-Key'),
     });
-    expect(await readStock(agent)).toEqual({ FLOUR: 0, TEA: 0 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 0, TEA: 0 });
   });
 
   test.each(['', 'abc', KEY.slice(1), `${KEY}0`, KEY.replaceAll('-', '')])(
@@ -57,7 +57,7 @@ describe('Idempotency-Key of POST /receipts', () => {
 
       expect(response.status).toBe(400);
       expect(response.body.error.code).toBe('VALIDATION_ERROR');
-      expect(await readStock(agent)).toEqual({ FLOUR: 0, TEA: 0 });
+      expect(await getStockBySku(agent)).toEqual({ FLOUR: 0, TEA: 0 });
     },
   );
 
@@ -69,7 +69,7 @@ describe('Idempotency-Key of POST /receipts', () => {
     expect(first.status).toBe(201);
     expect(second.status).toBe(200);
     expect(second.body).toEqual(first.body);
-    expect(await readStock(agent)).toEqual({ FLOUR: 1.005, TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 1.005, TEA: 3 });
   });
 
   test('requests are compared after normalization', async () => {
@@ -101,7 +101,7 @@ describe('Idempotency-Key of POST /receipts', () => {
 
     expect(responses.map(({ status }) => status).sort()).toEqual([200, 201]);
     expect(responses[0]?.body).toEqual(responses[1]?.body);
-    expect(await readStock(agent)).toEqual({ FLOUR: 1.005, TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 1.005, TEA: 3 });
   });
 
   test.each<[string, (sent: typeof body) => object]>([
@@ -139,7 +139,7 @@ describe('Idempotency-Key of POST /receipts', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
-    expect(await readStock(agent)).toEqual({ FLOUR: 1.005, TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 1.005, TEA: 3 });
   });
 
   test('the same key with one more line is refused', async () => {
@@ -148,7 +148,7 @@ describe('Idempotency-Key of POST /receipts', () => {
     const response = await postReceipt(agent, body, KEY);
 
     expect(response.status).toBe(409);
-    expect(await readStock(agent)).toEqual({ FLOUR: 0, TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 0, TEA: 3 });
   });
 
   test('the key of another employee is refused', async () => {
@@ -159,7 +159,7 @@ describe('Idempotency-Key of POST /receipts', () => {
 
     expect(response.status).toBe(409);
     expect(response.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
-    expect(await readStock(agent)).toEqual({ FLOUR: 1.005, TEA: 3 });
+    expect(await getStockBySku(agent)).toEqual({ FLOUR: 1.005, TEA: 3 });
   });
 
   test('a failed request does not use up its key', async () => {

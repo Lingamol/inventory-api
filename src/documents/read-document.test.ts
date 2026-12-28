@@ -1,11 +1,6 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
-import {
-  addProduct,
-  postReceipt,
-  RECEIPT,
-  readStock,
-} from '../testing/inventory.ts';
+import { addProduct, postReceipt, RECEIPT } from '../testing/inventory.ts';
 import {
   type Agent,
   createTestApi,
@@ -68,16 +63,10 @@ describe('/documents/:id', () => {
     },
   );
 
-  test('a request without a session gets 401 and records nothing', async () => {
-    const responses = [
-      await request(api.app).get('/documents/1'),
-      await postReceipt(request.agent(api.app), receipt),
-    ];
+  test('a request without a session gets 401', async () => {
+    const response = await request(api.app).get('/documents/1');
 
-    for (const response of responses) {
-      expect(response.status).toBe(401);
-      expect(response.body.error.code).toBe('UNAUTHENTICATED');
-    }
-    expect(await readStock(agent)).toEqual({ FLOUR: 0, TEA: 0 });
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe('UNAUTHENTICATED');
   });
 });
