@@ -1,3 +1,5 @@
+import { eq } from 'drizzle-orm';
+import type { Database } from '../db/database.ts';
 import { products } from '../db/schema.ts';
 import { ApiError, validationError } from '../errors.ts';
 import { parseCode, requireLatinText } from '../text.ts';
@@ -20,6 +22,22 @@ export const productColumns = {
   active: products.active,
 };
 
+/** Returns the stored part of a product, or throws when no product has this id. */
+export function getProduct(
+  db: Pick<Database, 'select'>,
+  id: number,
+): Omit<Product, 'stock'> {
+  const product = db
+    .select(productColumns)
+    .from(products)
+    .where(eq(products.id, id))
+    .get();
+  if (product === undefined) {
+    throw productNotFound(id);
+  }
+  return product;
+}
+
 /** `ids` are the ids that no product has. */
 export function productNotFound(...ids: number[]): ApiError {
   return new ApiError(
@@ -33,6 +51,11 @@ export function skuTaken(sku: string): ApiError {
   return new ApiError(409, 'SKU_TAKEN', `SKU "${sku}" is taken`);
 }
 
+/** Lists the SKUs of products for an error message. */
+export function quoteSkus(listed: Pick<Product, 'sku'>[]): string {
+  return listed.map(({ sku }) => `"${sku}"`).join(', ');
+}
+
 /** Throws when any of the products is deactivated. */
 export function requireActive(used: Pick<Product, 'sku' | 'active'>[]): void {
   const deactivated = used.filter(({ active }) => !active);
@@ -40,7 +63,7 @@ export function requireActive(used: Pick<Product, 'sku' | 'active'>[]): void {
     throw new ApiError(
       409,
       'PRODUCT_DEACTIVATED',
-      `Deactivated products: ${deactivated.map(({ sku }) => `"${sku}"`).join(', ')}`,
+      `Deactivated products: ${quoteSkus(deactivated)}`,
     );
   }
 }

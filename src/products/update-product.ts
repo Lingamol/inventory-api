@@ -3,11 +3,10 @@ import type { Database } from '../db/database.ts';
 import { movements, products } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
 import {
+  getProduct,
   type Product,
   parseProductName,
   parseSku,
-  productColumns,
-  productNotFound,
   skuTaken,
 } from './product.ts';
 import { fromThousandths } from './quantity.ts';
@@ -30,14 +29,7 @@ export function updateProduct(
   };
 
   return db.transaction((tx) => {
-    const product = tx
-      .select(productColumns)
-      .from(products)
-      .where(eq(products.id, id))
-      .get();
-    if (product === undefined) {
-      throw productNotFound(id);
-    }
+    const product = getProduct(tx, id);
 
     if (changes.sku !== undefined) {
       requireFreeSku(tx, id, changes.sku);

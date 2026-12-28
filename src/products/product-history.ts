@@ -1,13 +1,13 @@
 import { and, desc, eq, lt } from 'drizzle-orm';
 import type { Database } from '../db/database.ts';
-import { documents, movements, products } from '../db/schema.ts';
+import { documents, movements } from '../db/schema.ts';
 import {
   cancellers,
   type DocumentHeader,
   headerColumns,
   recorders,
 } from '../documents/document.ts';
-import { productNotFound } from './product.ts';
+import { getProduct } from './product.ts';
 import { fromThousandths } from './quantity.ts';
 
 /** A movement as the history of its product shows it. */
@@ -33,14 +33,7 @@ export function listMovements(
   productId: number,
   { limit, before }: HistoryPart,
 ): ProductMovement[] {
-  const product = db
-    .select({ id: products.id })
-    .from(products)
-    .where(eq(products.id, productId))
-    .get();
-  if (product === undefined) {
-    throw productNotFound(productId);
-  }
+  getProduct(db, productId);
 
   return db
     .select({

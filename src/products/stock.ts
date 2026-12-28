@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type { Database } from '../db/database.ts';
 import { documents, movements, products } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
+import { quoteSkus } from './product.ts';
 
 const stockSum = sql<number>`sum(case ${documents.kind} when 'receipt' then ${movements.quantity} else -${movements.quantity} end)`;
 
@@ -62,7 +63,7 @@ export function requireStockNotNegative(
     throw new ApiError(
       409,
       'INSUFFICIENT_STOCK',
-      `Not enough stock of: ${short.map(({ sku }) => `"${sku}"`).join(', ')}`,
+      `Not enough stock of: ${quoteSkus(short)}`,
     );
   }
 }

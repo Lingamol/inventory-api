@@ -2,7 +2,7 @@ import { type RequestHandler, Router } from 'express';
 import { currentSession } from '../auth/require-session.ts';
 import type { Database } from '../db/database.ts';
 import { validationError } from '../errors.ts';
-import { parseFields, parseString } from '../json-body.ts';
+import { parseBoolean, parseFields, parseString } from '../json-body.ts';
 import { parseId } from '../path-id.ts';
 import { parseQuantity } from '../products/quantity.ts';
 import { cancelDocument } from './cancel-document.ts';
@@ -76,7 +76,9 @@ function parseNewDocument(
       reason,
     ),
     lines: parseLines(fields.lines),
-    confirmDuplicate: parseConfirmDuplicate(fields.confirmDuplicate),
+    confirmDuplicate:
+      fields.confirmDuplicate !== undefined &&
+      parseBoolean('confirmDuplicate', fields.confirmDuplicate),
   };
 }
 
@@ -99,13 +101,6 @@ function parsePaper(
     ),
     documentDate: parseDocumentDate(parseString('documentDate', documentDate)),
   };
-}
-
-function parseConfirmDuplicate(value: unknown): boolean {
-  if (value !== undefined && typeof value !== 'boolean') {
-    throw validationError('"confirmDuplicate" must be a boolean');
-  }
-  return value === true;
 }
 
 function parseIdempotencyKey(value: string | undefined): string {

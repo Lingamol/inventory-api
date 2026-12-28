@@ -1,4 +1,5 @@
 import { index, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import type { Reason } from '../documents/document-fields.ts';
 
 export const employees = sqliteTable('employees', {
   id: integer('id').primaryKey(),
@@ -40,7 +41,7 @@ export const documents = sqliteTable(
   {
     id: integer('id').primaryKey(),
     kind: text('kind', { enum: ['receipt', 'issue'] }).notNull(),
-    reason: text('reason').notNull(),
+    reason: text('reason').$type<Reason>().notNull(),
     /** Always upper case, so that comparison does not depend on letter case. */
     documentNumber: text('document_number'),
     /** `YYYY-MM-DD`, as written on the paper. */

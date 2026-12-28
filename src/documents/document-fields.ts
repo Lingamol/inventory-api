@@ -24,8 +24,10 @@ export const REASONS = {
   ],
 } as const;
 
+export type Reason = (typeof REASONS)[keyof typeof REASONS][number];
+
 /** Returns a reason, or throws when the value is not one of `reasons`. */
-export function parseReason<Reason extends string>(
+export function parseReason(
   reasons: readonly Reason[],
   value: unknown,
 ): Reason {
@@ -55,7 +57,7 @@ export function parseDocumentDate(input: string): string {
 }
 
 /** Converts a note to its stored form, or throws when `reason` does not allow it. */
-export function parseNote(input: string, reason: string): string | null {
+export function parseNote(input: string, reason: Reason): string | null {
   const note = input.trim();
   if (note === '' && reason === 'other') {
     throw validationError('The reason "other" requires a note');
