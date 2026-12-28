@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 (Cancel documents)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `GET /products/:id/movements` returns `200` with the movements of this product only, newest first. Each has `id`, `quantity` and `document`, which has the fields of a document without `lines`.
 - [ ] Receipts, issues and movements of cancelled documents are included. Quantities are positive, and `kind` gives the direction.
