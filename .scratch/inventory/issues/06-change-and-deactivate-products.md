@@ -4,7 +4,7 @@
 
 **Blocked by:** 05 (Cancel documents)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `PATCH /products/:id` accepts one or more of `sku`, `name`, `unit` and `active`, and returns `200` with the product, including `stock`
 - [ ] The name and the SKU follow the rules for a new product and can change at any time, also on a deactivated product. Documents then show the new name and SKU.
