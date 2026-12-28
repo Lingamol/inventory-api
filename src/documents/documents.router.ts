@@ -5,6 +5,7 @@ import { validationError } from '../errors.ts';
 import { parseFields, parseString } from '../json-body.ts';
 import { parseId } from '../path-id.ts';
 import { parseQuantity } from '../products/quantity.ts';
+import { cancelDocument } from './cancel-document.ts';
 import { getDocument } from './document.ts';
 import {
   parseDocumentDate,
@@ -29,6 +30,11 @@ export function createDocumentsRouter(db: Database): Router {
 
   router.get('/documents/:id', (req, res) => {
     res.json(getDocument(db, parseId('Document', req.params.id)));
+  });
+
+  router.post('/documents/:id/cancellation', (req, res) => {
+    const id = parseId('Document', req.params.id);
+    res.json(cancelDocument(db, id, currentSession(res).employee.id));
   });
 
   return router;

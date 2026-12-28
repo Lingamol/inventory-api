@@ -2,7 +2,7 @@
 
 Inventory API for a small shop, built with TypeScript, Express, Drizzle and SQLite.
 
-The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create products, record receipts and issues, and see the stock.
+The project is at an early stage: employees can log in and out, admins can manage employees, and every employee can create products, record and cancel receipts and issues, and see the stock.
 
 ## Requirements
 
@@ -311,6 +311,20 @@ Unless the response is `201`, nothing is recorded.
 - `400` with the code `VALIDATION_ERROR` when the id is invalid
 - `404` with the code `DOCUMENT_NOT_FOUND` when no document has this id
 
+### `POST /documents/:id/cancellation`
+
+Cancels a receipt or an issue that was recorded by mistake. Any employee can cancel any document, whatever its age. The request has no body.
+
+- `200` with the cancelled document, in the same format as above. `cancelledBy` has the `id` and `username` of the employee who cancelled it, and `cancelledAt` is the time.
+- `400` with the code `VALIDATION_ERROR` when the id is invalid
+- `404` with the code `DOCUMENT_NOT_FOUND` when no document has this id
+- `409` with the code `DOCUMENT_ALREADY_CANCELLED` when the document has been cancelled before. The first employee and time stay.
+- `409` with the code `INSUFFICIENT_STOCK` when the cancellation would make the stock of any product negative, for example because products of a receipt have already been issued. The message names the SKUs of these products.
+
+Unless the response is `200`, nothing is changed.
+
+The movements of a cancelled document no longer count towards the stock: a cancelled issue returns its quantities, and a cancelled receipt removes them. The document stays on record and cannot be restored. To correct a mistake, cancel the document and record the right one with a new key. It can have the same document number and date without `confirmDuplicate`. A repeated request with the key of a cancelled document returns the cancelled document and records nothing.
+
 ### Errors
 
 Other errors use one JSON format:
@@ -319,25 +333,26 @@ Other errors use one JSON format:
 { "error": { "code": "NOT_FOUND", "message": "Route not found" } }
 ```
 
-| Status | Code                     | When                                                                 |
-| ------ | ------------------------ | -------------------------------------------------------------------- |
-| `400`  | `VALIDATION_ERROR`       | Malformed JSON, or a missing, unknown or invalid field, id or header |
-| `401`  | `UNAUTHENTICATED`        | No valid session                                                     |
-| `401`  | `INVALID_CREDENTIALS`    | Login failed, or the current password is wrong                       |
-| `403`  | `FORBIDDEN`              | A storekeeper calls an endpoint for admins only                      |
-| `404`  | `NOT_FOUND`              | Unknown route, with a valid session                                  |
-| `404`  | `EMPLOYEE_NOT_FOUND`     | No employee with this id                                             |
-| `404`  | `PRODUCT_NOT_FOUND`      | No product with this id                                              |
-| `404`  | `DOCUMENT_NOT_FOUND`     | No document with this id                                             |
-| `409`  | `USERNAME_TAKEN`         | The username of a new employee exists already                        |
-| `409`  | `LAST_ADMIN`             | The change would leave no active admin                               |
-| `409`  | `SKU_TAKEN`              | The SKU of a new product exists already                              |
-| `409`  | `IDEMPOTENCY_KEY_REUSED` | The key belongs to a document with other data or another employee    |
-| `409`  | `DUPLICATE_DOCUMENT`     | The same paper is recorded already and the duplicate is unconfirmed  |
-| `409`  | `INSUFFICIENT_STOCK`     | The issue would make the stock of a product negative                 |
-| `413`  | `PAYLOAD_TOO_LARGE`      | The request body is too large                                        |
-| `429`  | `TOO_MANY_ATTEMPTS`      | Too many failed logins or wrong current passwords                    |
-| `500`  | `INTERNAL_ERROR`         | Unexpected error                                                     |
+| Status | Code                         | When                                                                  |
+| ------ | ---------------------------- | --------------------------------------------------------------------- |
+| `400`  | `VALIDATION_ERROR`           | Malformed JSON, or a missing, unknown or invalid field, id or header  |
+| `401`  | `UNAUTHENTICATED`            | No valid session                                                      |
+| `401`  | `INVALID_CREDENTIALS`        | Login failed, or the current password is wrong                        |
+| `403`  | `FORBIDDEN`                  | A storekeeper calls an endpoint for admins only                       |
+| `404`  | `NOT_FOUND`                  | Unknown route, with a valid session                                   |
+| `404`  | `EMPLOYEE_NOT_FOUND`         | No employee with this id                                              |
+| `404`  | `PRODUCT_NOT_FOUND`          | No product with this id                                               |
+| `404`  | `DOCUMENT_NOT_FOUND`         | No document with this id                                              |
+| `409`  | `USERNAME_TAKEN`             | The username of a new employee exists already                         |
+| `409`  | `LAST_ADMIN`                 | The change would leave no active admin                                |
+| `409`  | `SKU_TAKEN`                  | The SKU of a new product exists already                               |
+| `409`  | `IDEMPOTENCY_KEY_REUSED`     | The key belongs to a document with other data or another employee     |
+| `409`  | `DUPLICATE_DOCUMENT`         | The same paper is recorded already and the duplicate is unconfirmed   |
+| `409`  | `INSUFFICIENT_STOCK`         | An issue or a cancellation would make the stock of a product negative |
+| `409`  | `DOCUMENT_ALREADY_CANCELLED` | The document has been cancelled before                                |
+| `413`  | `PAYLOAD_TOO_LARGE`          | The request body is too large                                         |
+| `429`  | `TOO_MANY_ATTEMPTS`          | Too many failed logins or wrong current passwords                     |
+| `500`  | `INTERNAL_ERROR`             | Unexpected error                                                      |
 
 ## Project structure
 
@@ -347,6 +362,6 @@ Other errors use one JSON format:
 - `src/health/`: one folder per feature, with its tests
 - `src/employees/`: creating, listing and changing employees, resetting their passwords, username and password rules, and the admin creation command
 - `src/products/`: creating and listing products, their stock, and the rules for SKUs, names, units and quantities
-- `src/documents/`: recording receipts and issues, reading documents, the rules for their fields, and the protection from repeated requests and duplicate papers
+- `src/documents/`: recording receipts and issues, reading and cancelling documents, the rules for their fields, and the protection from repeated requests and duplicate papers
 - `src/db/`: database connection and Drizzle schema
 - `docs/adr/`: architecture decisions
