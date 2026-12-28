@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 (Record issues)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /documents/:id/cancellation` returns `200` with the document, including `cancelledBy` with `id` and `username`, and `cancelledAt`
 - [ ] Any employee can cancel a document that another employee recorded, whatever its age
