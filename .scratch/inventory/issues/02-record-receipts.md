@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 (Create and list products)
 
-**Status:** ready-for-agent
+**Status:** done
 
 Recording
 
