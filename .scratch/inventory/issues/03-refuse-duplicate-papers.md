@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 (Record receipts and show stock)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A receipt with the same reason, document number and document date as an existing one gives `409 DUPLICATE_DOCUMENT` and changes nothing. The message names the id of the existing document.
 - [ ] The letter case of the document number does not matter
