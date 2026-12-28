@@ -40,6 +40,14 @@ export function parseString(field: string, value: unknown): string {
   return value;
 }
 
+/** Returns the value of a field, or throws when it is not a boolean. */
+export function parseBoolean(field: string, value: unknown): boolean {
+  if (typeof value !== 'boolean') {
+    throw validationError(`"${field}" must be true or false`);
+  }
+  return value;
+}
+
 function toClientError(error: unknown): unknown {
   const status = (error as { status?: unknown }).status;
   if (status === 413) {

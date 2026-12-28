@@ -2,7 +2,7 @@ import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 import type { Database } from '../db/database.ts';
 import { documents, movements, products } from '../db/schema.ts';
 import { ApiError } from '../errors.ts';
-import { productNotFound } from '../products/product.ts';
+import { productNotFound, requireActive } from '../products/product.ts';
 import { fromThousandths, requireAllowedByUnit } from '../products/quantity.ts';
 import { requireStockNotNegative } from '../products/stock.ts';
 import { type Document, getDocument } from './document.ts';
@@ -118,7 +118,12 @@ function requireValidLines(
   const ids = lines.map((line) => line.productId);
   const found = new Map(
     db
-      .select({ id: products.id, sku: products.sku, unit: products.unit })
+      .select({
+        id: products.id,
+        sku: products.sku,
+        unit: products.unit,
+        active: products.active,
+      })
       .from(products)
       .where(inArray(products.id, ids))
       .all()
@@ -129,6 +134,7 @@ function requireValidLines(
   if (unknownIds.length > 0) {
     throw productNotFound(...unknownIds);
   }
+  requireActive([...found.values()]);
   for (const { productId, quantity } of lines) {
     const product = found.get(productId);
     if (product !== undefined) {
